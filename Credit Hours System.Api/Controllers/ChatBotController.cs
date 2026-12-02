@@ -1,57 +1,43 @@
-﻿using System;
-using System.Net.Http;
-using System.Text.Json;
-using System.Threading.Tasks;
+﻿using Credit_Hours_System.Api.Services;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
+using System.ComponentModel.DataAnnotations;
 
 namespace Credit_Hours_System.Api.Controllers
 {
     public class ChatMessage
     {
-        public string Message { get; set; }
+        [Required]
+        [StringLength(2000, MinimumLength = 1)]
+        public string Message { get; set; } = string.Empty;
     }
 
+    /// <summary>Signed-in users can ask the assistant questions. Calls are rate limited per user to control cost.</summary>
     [Route("api/[controller]")]
     [ApiController]
+    [Authorize]
+    [EnableRateLimiting(RateLimitPolicies.ChatBot)]
     public class ChatBotController : ControllerBase
     {
-        private readonly HttpClient _httpClient;
+        private readonly ChatBotService chatBot;
 
-        public ChatBotController()
+        public ChatBotController(ChatBotService chatBot)
         {
-            _httpClient = new HttpClient();
-            _httpClient.DefaultRequestHeaders.Add("Authorization", "Bearer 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");
+            this.chatBot = chatBot;
         }
 
         [HttpPost]
-        public async Task<ActionResult<string>> SendMessage([FromBody] ChatMessage chatMessage)
+        public async Task<ActionResult<string>> SendMessage([FromBody] ChatMessage chatMessage, CancellationToken cancellationToken)
         {
             try
             {
-                var requestBody = new
-                {
-                    prompt = chatMessage.Message,
-                    max_tokens = 150
-                };
-
-                var response = await _httpClient.PostAsJsonAsync("https://api.openai.com/v1/engines/gpt-3.5-turbo/completions", requestBody);
-
-                if (!response.IsSuccessStatusCode)
-                {
-                    var errorContent = await response.Content.ReadAsStringAsync();
-                    return BadRequest($"Error: {response.StatusCode}, Content: {errorContent}");
-                }
-
-                var responseBody = await response.Content.ReadAsStringAsync();
-                var jsonResponse = JsonSerializer.Deserialize<JsonElement>(responseBody);
-
-                return Ok(jsonResponse.GetProperty("choices")[0].GetProperty("text").GetString());
+                return Ok(await chatBot.AskAsync(chatMessage.Message, cancellationToken));
             }
-            catch (Exception ex)
+            catch (ChatBotUnavailableException ex)
             {
-                return StatusCode(500, ex.Message);
+                return Problem(ex.Message, statusCode: StatusCodes.Status503ServiceUnavailable);
             }
         }
-
     }
 }

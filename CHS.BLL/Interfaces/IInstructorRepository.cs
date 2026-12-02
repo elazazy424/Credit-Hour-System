@@ -1,4 +1,5 @@
-﻿using CHS.BLL.InstructorDtos;
+using CHS.BLL.Common;
+using CHS.BLL.InstructorDtos;
 using CHS.DAL.Entites;
 using CHS.DAL.Entities;
 namespace CHS.BLL.Interfaces
@@ -21,7 +22,11 @@ namespace CHS.BLL.Interfaces
         Task<IEnumerable<EvaluateDto>> Grades(string courseCode, string semesterTitle, string group);
         #endregion
         #region post grades
-        Task<string> PostGrades(IEnumerable<EvaluatePostDto> evaluatePostDtos, string courseCode, string semesterTitle, string group);
+        Task<OperationResult> PostGrades(IEnumerable<EvaluatePostDto> evaluatePostDtos, string courseCode, string semesterTitle, string group);
+        #endregion
+        #region Ownership
+        //true when the instructor teaches (lecture, section or lab) the given course group
+        Task<bool> TeachesCourseGroup(int instructorId, string courseCode, string semesterTitle, string group);
         #endregion
         #region Class List
         Task<IEnumerable<Student>> GetStudentsInCourseGroup(string courseCode, string semesterTitle, string group);
@@ -30,7 +35,7 @@ namespace CHS.BLL.Interfaces
         Task<IEnumerable<AbsenceDto>> GetAbsences(string courseCode, string semesterTitle, string group);
         #endregion
         #region Post Absences
-        Task<string> PostAbsences(IEnumerable<AbsencePostDto> absencePostDtos, string courseCode, string semesterTitle, string group);
+        Task<OperationResult> PostAbsences(IEnumerable<AbsencePostDto> absencePostDtos, string courseCode, string semesterTitle, string group);
         #endregion
        
 

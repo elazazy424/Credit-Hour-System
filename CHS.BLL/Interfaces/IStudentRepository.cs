@@ -1,4 +1,5 @@
-﻿using CHS.BLL.StudentDtos;
+using CHS.BLL.Common;
+using CHS.BLL.StudentDtos;
 namespace CHS.BLL.Interfaces
 {
     public interface IStudentRepository
@@ -14,7 +15,7 @@ namespace CHS.BLL.Interfaces
         Task SaveExistingTrackerInfo(int studentId, string semesterTitle);
         #endregion
         #region Enroll in a course
-        Task<string> EnrollStudentInCourseGroup(EnrollmentRequestDto enrollmentRequest);
+        Task<OperationResult> EnrollStudentInCourseGroup(EnrollmentRequestDto enrollmentRequest);
         #endregion
         #region get the Student's Tracker
         Task<StudentTrackerDto> GetStudentTracker(int studentId , string semesterTitle);
@@ -23,7 +24,7 @@ namespace CHS.BLL.Interfaces
         Task<List<EnrolledCoursesDto>> GetEnrolledCourses(int studentId,string semesterTitle);
         #endregion
         #region withdraw a course that the student is enrolled in
-        Task<string> WithdrawCourse(int studentId, string courseCode, string SemesterTitle);
+        Task<OperationResult> WithdrawCourse(int studentId, string courseCode, string SemesterTitle);
         #endregion
         #region get the student's results
         Task<StudentResultsDto> GetStudentResults(int studentId, string semesterTitle);
@@ -38,7 +39,7 @@ namespace CHS.BLL.Interfaces
         Task<List<CourseDataDto>> GetCourseDataForReEnrollement(string courseCode, string semesterTitle, int studentId);
         #endregion
         #region post re-enroll in a course
-        Task<string> ReEnrollInCourse(EnrollmentRequestDto enrollmentRequestDto);
+        Task<OperationResult> ReEnrollInCourse(EnrollmentRequestDto enrollmentRequestDto);
         #endregion
     }
 }

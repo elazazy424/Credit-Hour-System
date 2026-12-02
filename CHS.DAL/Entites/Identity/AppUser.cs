@@ -1,9 +1,4 @@
 ﻿using Microsoft.AspNetCore.Identity;
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
 
 namespace CHS.DAL.Entites.Identity
 {
@@ -11,5 +6,11 @@ namespace CHS.DAL.Entites.Identity
     {
         public string? DisplayName { get; set; }
         public string? InstructorType { get; set; }
+
+        /// <summary>The Student record this login belongs to (set by an admin).</summary>
+        public int? StudentId { get; set; }
+
+        /// <summary>The Instructor record this login belongs to (set by an admin).</summary>
+        public int? InstructorId { get; set; }
     }
 }

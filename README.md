@@ -34,9 +34,10 @@ Credit-Hour System is a sophisticated web application developed using .NET Core,
 **Technology Stack:**
 
 - **Backend:**
-  - .NET Core for API development
+  - ASP.NET Core (.NET 10) for API development, JWT authentication with roles
   - C# for business logic implementation
-  - Entity Framework for data access
+  - Entity Framework Core 10 for data access
+  - xUnit tests (`CHS.Tests`)
 
 - **Database:**
   - SQL Server for storing academic data and user information
@@ -49,11 +50,46 @@ Credit-Hour System is a sophisticated web application developed using .NET Core,
 
 **How to Run:**
 
-1. Clone the repository from GitHub.
-2. Open the solution in Visual Studio.
-3. Configure the database connection string in `appsettings.json`.
-4. Run the Entity Framework migrations to set up the database.
-5. Build and run the application.
+Requirements: .NET 10 SDK and SQL Server.
+
+1. Clone the repository and open `Credit Hours System.Api.sln`.
+2. Set the connection strings in `Credit Hours System.Api/appsettings.json` (`DefaultConnection`, `IdentityConnection`).
+3. Keep secrets out of the repository with user secrets, run from the `Credit Hours System.Api` folder:
+   ```
+   dotnet user-secrets set "Jwt:Key" "<at least 32 random characters>"
+   dotnet user-secrets set "SeedAdmin:UserName" "admin"
+   dotnet user-secrets set "SeedAdmin:Email" "admin@example.com"
+   dotnet user-secrets set "SeedAdmin:Password" "<strong password>"
+   dotnet user-secrets set "OpenAI:ApiKey" "<your OpenAI key>"        # optional, for the chatbot
+   dotnet user-secrets set "Logs:ApiKey" "<random key for Power BI>"   # optional, for the logs feed
+   ```
+4. Apply the database migrations from the solution folder:
+   ```
+   dotnet tool restore
+   dotnet ef database update --project CHS.DAL --startup-project "Credit Hours System.Api" --context CreditHoursSystemContext
+   dotnet ef database update --project CHS.DAL --startup-project "Credit Hours System.Api" --context CreditHoursSystemIdentityDbContext
+   ```
+5. Run the API: `dotnet run --project "Credit Hours System.Api"`. Swagger is at `/swagger` in Development.
+6. Run the tests: `dotnet test`.
+
+**Accounts and roles:**
+
+- On startup the API creates the `Admin`, `Student` and `Instructor` roles, and the admin account from `SeedAdmin`.
+- Anyone can register with `POST /api/Account/register`, but a new account has no access until an admin calls
+  `POST /api/Roles/assign` with the user name, the role and the `studentId` or `instructorId` it belongs to.
+  The user then logs in again to get a token with that role.
+- Students can only read and change their own data. Instructors can only see their own timetable and manage
+  grades and absences for the course groups they teach. Admins can do everything.
+- Password reset links are sent by email (configure the `Smtp` section). In Development without SMTP, the link is written to the log.
+
+**Other settings (`appsettings.json`):**
+
+- `Jwt:DurationInHours`: how long a login token lasts (default 8).
+- `Cors:AllowedOrigins`: the front-end URLs allowed to call the API. Empty means any origin in Development and none in Production.
+- `App:PasswordResetUrl`: the front-end page that receives `token` and `username` for password resets.
+- `Swagger:Enabled`: turn Swagger on outside Development.
+- `Logs:ApiKey`: if set, Power BI can read `/odata/Logs` by sending the `X-Api-Key` header. Admins can always read it.
+
 **Swagger Screenshots:**
 
 ![image](https://github.com/elazazy424/Credit-Hour-System/assets/73352569/1f056f8c-cfd4-458d-b1ea-2db7b7544fe9)

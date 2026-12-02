@@ -1,16 +1,22 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
+using System.ComponentModel.DataAnnotations;
 
 namespace CHS.BLL.StudentDtos
 {
     public class EnrollmentRequestDto
     {
+        [Range(1, int.MaxValue)]
         public int StudentId { get; set; }
-        public string CourseCode { get; set; }
-        public string SemesterTitle { get; set; }
-        public string Group { get; set; }
+
+        [Required]
+        [StringLength(5)]
+        public string CourseCode { get; set; } = string.Empty;
+
+        [Required]
+        [StringLength(100)]
+        public string SemesterTitle { get; set; } = string.Empty;
+
+        [Required]
+        [StringLength(50)]
+        public string Group { get; set; } = string.Empty;
     }
 }

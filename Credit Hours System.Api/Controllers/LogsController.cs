@@ -9,8 +9,7 @@ using Microsoft.AspNetCore.OData.Routing.Controllers;
 
 namespace Credit_Hours_System.Api.Controllers
 {
-    [Route("odata/[controller]")]
-    [ApiController]
+    [TypeFilter(typeof(Credit_Hours_System.Api.Authorization.LogsAccessFilter))]
     public class LogsController : ODataController
     {
         private readonly ILogsRepository _logsRepository;
@@ -20,6 +19,7 @@ namespace Credit_Hours_System.Api.Controllers
         {
             _logsRepository = logsRepository ?? throw new ArgumentNullException(nameof(logsRepository));
         }
+        [HttpGet]
         [EnableQuery(PageSize = 50)]
         public IQueryable<LogDto> Get()
         {

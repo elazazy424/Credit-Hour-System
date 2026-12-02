@@ -1,17 +1,24 @@
-﻿using System.ComponentModel.DataAnnotations;
+using System.ComponentModel.DataAnnotations;
 
 namespace Credit_Hours_System.Api.Dtos
 {
     public class RegisterDto
     {
         [Required]
-        public string UserName { get; set; }
+        [StringLength(256, MinimumLength = 3)]
+        public string UserName { get; set; } = string.Empty;
+
+        [Required]
         [EmailAddress]
+        [StringLength(256)]
+        public string Email { get; set; } = string.Empty;
+
         [Required]
-        public string Email { get; set; }
+        [StringLength(100, MinimumLength = 8)]
+        public string Password { get; set; } = string.Empty;
+
         [Required]
-        public string Password { get; set; }
-        [Required]
-        public string DisplayName { get; set; }
+        [StringLength(200)]
+        public string DisplayName { get; set; } = string.Empty;
     }
 }

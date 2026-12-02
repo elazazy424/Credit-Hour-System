@@ -4,6 +4,7 @@ namespace CHS.BLL.InstructorDtos
 {
     public class EvaluatePostDto
     {
+        [Range(1, int.MaxValue)]
         public int StudentId { get; set; }
         [Column(TypeName = "decimal(4, 2)")]
         [Range(0, 10, ErrorMessage = "The value must be between 0 and 10.")]

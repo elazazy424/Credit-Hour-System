@@ -1,12 +1,15 @@
-﻿using System.ComponentModel.DataAnnotations;
+using System.ComponentModel.DataAnnotations;
 
 namespace Credit_Hours_System.Api.Dtos
 {
     public class loginDto
     {
         [Required]
-        public string Username { get; set; }
+        [StringLength(256)]
+        public string Username { get; set; } = string.Empty;
+
         [Required]
-        public string Password { get; set; }
+        [StringLength(100)]
+        public string Password { get; set; } = string.Empty;
     }
 }

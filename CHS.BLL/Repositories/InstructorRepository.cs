@@ -1,4 +1,6 @@
-﻿using CHS.BLL.InstructorDtos;
+using CHS.BLL.Common;
+using CHS.BLL.InstructorDtos;
+using CHS.BLL.Policies;
 using CHS.BLL.Interfaces;
 using CHS.DAL;
 using CHS.DAL.Entites;
@@ -35,7 +37,7 @@ namespace CHS.BLL.Repositories
                             CourseCode = Course.CourseCode,
                             CourseTitle = Course.CourseTitle,
                         }).Distinct();
-            return query.ToList();
+            return await query.ToListAsync();
         }
 
 
@@ -104,279 +106,173 @@ namespace CHS.BLL.Repositories
         #region Get grades
         public async Task<IEnumerable<EvaluateDto>> Grades(string courseCode, string semesterTitle, string group)
         {
-            var courseGroupId = context.CourseGroups
-              .Where(cg => cg.CourseCode == courseCode && cg.SemesterTitle == semesterTitle && cg.Group == group)
-              .Select(cg => cg.Id).FirstOrDefault();
-            //get the students grades in the course group
-                var grades = await (
-                from student in context.Students
-                join evaluate in context.Evaluates on student.Id equals evaluate.StudentId
-                join course in context.Courses on evaluate.CourseGroupId equals courseGroupId
-                join courseGroup in context.CourseGroups on course.CourseCode equals courseGroup.CourseCode
-                where courseGroup.Id == courseGroupId
-                select new EvaluateDto
+            var grades = await context.Evaluates
+                .Where(e => e.CourseGroup.CourseCode == courseCode &&
+                            e.CourseGroup.SemesterTitle == semesterTitle &&
+                            e.CourseGroup.Group == group)
+                .Select(e => new EvaluateDto
                 {
-                    StudentId = student.Id,
-                    Name = student.Name,
-                    MidtermGrade = evaluate.MidtermGrade,
-                    PreFinalGrade = evaluate.PreFinalGrade,
-                    FinalGrade = evaluate.FinalGrade,
-                    AbsencePercent = evaluate.AbsencePercent,
-                    TotalGrade = evaluate.TotalGrade,
-                    WeekTwelve = evaluate.WeekTwelve,
-                    LetterGrade = evaluate.LetterGrade,
-                    PointsGrade = evaluate.PointsGrade
-                }
-             ).ToListAsync();
-             return grades;
+                    StudentId = e.StudentId,
+                    Name = e.Student.Name,
+                    MidtermGrade = e.MidtermGrade,
+                    PreFinalGrade = e.PreFinalGrade,
+                    FinalGrade = e.FinalGrade,
+                    AbsencePercent = e.AbsencePercent,
+                    TotalGrade = e.TotalGrade,
+                    WeekTwelve = e.WeekTwelve,
+                    LetterGrade = e.LetterGrade,
+                    PointsGrade = e.PointsGrade
+                })
+                .ToListAsync();
+            return grades;
         }
         #endregion
         #region Add grades
-        public async Task<string> PostGrades(IEnumerable<EvaluatePostDto> evaluatePostDtos, string courseCode, string semesterTitle, string group)
+        public async Task<OperationResult> PostGrades(IEnumerable<EvaluatePostDto> evaluatePostDtos, string courseCode, string semesterTitle, string group)
         {
-            try
+            var courseGroupId = await FindCourseGroupId(courseCode, semesterTitle, group);
+            if (courseGroupId == 0)
+                return OperationResult.NotFound("Course group not found.");
+
+            var dtos = evaluatePostDtos.ToList();
+            if (dtos.Count == 0)
+                return OperationResult.Invalid("No grades were sent.");
+            if (dtos.Select(d => d.StudentId).Distinct().Count() != dtos.Count)
+                return OperationResult.Invalid("Each student may appear only once.");
+
+            var studentIds = dtos.Select(d => d.StudentId).ToList();
+            var evaluations = await context.Evaluates
+                .Where(e => e.CourseGroupId == courseGroupId && studentIds.Contains(e.StudentId))
+                .ToListAsync();
+
+            // Validate everything before changing anything.
+            var missing = studentIds.Except(evaluations.Select(e => e.StudentId)).ToList();
+            if (missing.Count > 0)
+                return OperationResult.NotFound($"Students not enrolled in this course group: {string.Join(", ", missing)}.");
+
+            var withdrawn = evaluations.Where(e => e.LetterGrade == "W").Select(e => e.StudentId).ToList();
+            if (withdrawn.Count > 0)
+                return OperationResult.Invalid($"Students have withdrawn from this course: {string.Join(", ", withdrawn)}.");
+
+            foreach (var dto in dtos)
             {
-                // Retrieve course group ID based on provided parameters
-                var courseGroupId = context.CourseGroups
-                    .Where(cg => cg.CourseCode == courseCode && cg.SemesterTitle == semesterTitle && cg.Group == group)
-                    .Select(cg => cg.Id)
-                    .FirstOrDefault();
+                var evaluate = evaluations.First(e => e.StudentId == dto.StudentId);
 
-                // Check if the course group exists
-                if (courseGroupId == 0)
-                {
-                    // Course group not found, handle accordingly
-                    return "Course Group Not Found";
-                }
+                evaluate.MidtermGrade = dto.MidtermGrade;
+                evaluate.WeekTwelve = dto.WeekTwelve;
+                evaluate.AbsencePercent = dto.AbsencePercent;
+                evaluate.PreFinalGrade = dto.PreFinalGrade;
+                evaluate.FinalGrade = dto.FinalGrade;
+                evaluate.TotalGrade = dto.MidtermGrade + dto.WeekTwelve + dto.PreFinalGrade + dto.FinalGrade;
 
-                foreach (var dto in evaluatePostDtos)
-                {
-                    // Check if the student with the given ID exists
-                    var student = await context.Students.FindAsync(dto.StudentId);
-                    if (student == null)
-                    {
-                        // Student not found, handle accordingly
-                        return $"Student with ID {dto.StudentId} Not Found";
-                    }
-
-                    // Create or update the Evaluate entity for the student in the specified course group
-                    var evaluate = await context.Evaluates
-                        .Where(e => e.StudentId == dto.StudentId && context.CourseGroups.Any(cg => cg.Id == courseGroupId && cg.Id == e.CourseGroupId))
-                        .FirstOrDefaultAsync();
-
-                    if (evaluate == null)
-                    {
-                        // If the evaluation doesn't exist, create a new one
-                       return "Student Doen't Exist in this Course Group";
-                    }
-                    else
-                    {
-                        // If the evaluation exists, update the grades
-                        evaluate.MidtermGrade = dto.MidtermGrade;
-                        evaluate.WeekTwelve = dto.WeekTwelve;
-                        evaluate.AbsencePercent = dto.AbsencePercent;
-                        evaluate.PreFinalGrade = dto.PreFinalGrade;
-                        evaluate.FinalGrade = dto.FinalGrade;
-                        evaluate.TotalGrade =  dto.MidtermGrade + dto.WeekTwelve + dto.PreFinalGrade +  dto.FinalGrade;
-                        if (evaluate.FinalGrade < 30)
-                        {
-                            evaluate.LetterGrade = "F";
-                        }
-                        else
-                        {
-                            if (evaluate.TotalGrade >= 96)
-                            {
-                                evaluate.LetterGrade = "A+";
-                                evaluate.PointsGrade = 4.0m;
-                            }
-                            else if (evaluate.TotalGrade >= 92 && evaluate.TotalGrade < 96)
-                            {
-                                evaluate.LetterGrade = "A";
-                                evaluate.PointsGrade = 3.7m;
-                            }
-                            else if (evaluate.TotalGrade >= 88 && evaluate.TotalGrade < 92)
-                            {
-                                evaluate.LetterGrade = "A-";
-                                evaluate.PointsGrade = 3.4m;
-                            }
-                            else if (evaluate.TotalGrade >= 84 && evaluate.TotalGrade < 88)
-                            {
-                                evaluate.LetterGrade = "B+";
-                                evaluate.PointsGrade = 3.2m;
-                            }
-                            else if (evaluate.TotalGrade >= 80 && evaluate.TotalGrade < 84)
-                            {
-                                evaluate.LetterGrade = "B";
-                                evaluate.PointsGrade = 3.0m;
-                            }
-                            else if (evaluate.TotalGrade >= 76 && evaluate.TotalGrade < 80)
-                            {
-                                evaluate.LetterGrade = "B-";
-                                evaluate.PointsGrade = 2.8m;
-                            }
-                            else if (evaluate.TotalGrade >= 72 && evaluate.TotalGrade < 76)
-                            {
-                                evaluate.LetterGrade = "C+";
-                                    evaluate.PointsGrade = 2.6m;
-                            }
-                            else if (evaluate.TotalGrade >= 68 && evaluate.TotalGrade < 72)
-                            {
-                                evaluate.LetterGrade = "C";
-                                evaluate.PointsGrade = 2.4m;
-                            }
-                            else if (evaluate.TotalGrade >= 64 && evaluate.TotalGrade < 68)
-                            {
-                                evaluate.LetterGrade = "C-";
-                                evaluate.PointsGrade = 2.2m;
-                            }
-                            else if (evaluate.TotalGrade >= 60 && evaluate.TotalGrade < 64)
-                            {
-                                evaluate.LetterGrade = "D+";
-                                evaluate.PointsGrade = 2.0m;
-                            }
-                            else if (evaluate.TotalGrade >= 55 && evaluate.TotalGrade < 60)
-                            {
-                                evaluate.LetterGrade = "D";
-                                evaluate.PointsGrade = 1.5m;
-                            }
-                            else if (evaluate.TotalGrade >= 50 && evaluate.TotalGrade < 55)
-                            {
-                                evaluate.LetterGrade = "D-";
-                                evaluate.PointsGrade = 1.0m;
-                            }
-                            else
-                            {
-                                evaluate.LetterGrade = "F";
-                                evaluate.PointsGrade = 0.0m;
-                            }
-                        }
-
-                        context.Evaluates.Update(evaluate);
-                    }
-                }
-
-                await context.SaveChangesAsync();
-
-                return "Grades Added successfully";
+                var (letter, points) = GradingPolicy.Calculate(evaluate.TotalGrade, evaluate.FinalGrade);
+                evaluate.LetterGrade = letter;
+                evaluate.PointsGrade = points;
             }
-            catch (Exception ex)
-            {
-                // Handle exceptions accordingly
-                return $"An Error Occurred: {ex.Message}";
-            }
+
+            await context.SaveChangesAsync();
+            return OperationResult.Ok("Grades Added successfully");
         }
-
-
         #endregion
         #region get absences
         public async Task<IEnumerable<AbsenceDto>> GetAbsences(string courseCode, string semesterTitle, string group)
         {
-            var courseGroupId = context.CourseGroups
-                .Where(cg => cg.CourseCode == courseCode && cg.SemesterTitle == semesterTitle && cg.Group == group)
-                .Select(cg => cg.Id)
-                .FirstOrDefault();
+            var courseGroupId = await FindCourseGroupId(courseCode, semesterTitle, group);
 
-            var absences = await (
-                from student in context.Students
-                join absence in context.Records on student.Id equals absence.StudentId
-                join courseGroup in context.CourseGroups on absence.CourseGroupId equals courseGroup.Id
-                where courseGroup.Id == courseGroupId
-                group absence.Week by new { student.Id, student.Name } into g
-                select new AbsenceDto
+            var records = await context.Records
+                .Where(r => r.CourseGroupId == courseGroupId)
+                .Select(r => new { r.StudentId, r.Student!.Name, r.Week })
+                .ToListAsync();
+
+            return records
+                .GroupBy(r => new { r.StudentId, r.Name })
+                .Select(g => new AbsenceDto
                 {
-                    StudentId = g.Key.Id,
+                    StudentId = g.Key.StudentId,
                     Name = g.Key.Name,
-                    Weeks = g.ToList()
-                }).ToListAsync();
-
-            return absences;
+                    Weeks = g.Select(r => r.Week).OrderBy(w => w).ToList()
+                })
+                .ToList();
         }
-
         #endregion
         #region Post Absences
-        public async Task<string> PostAbsences(IEnumerable<AbsencePostDto> absencePostDtos, string courseCode, string semesterTitle, string group)
+        public async Task<OperationResult> PostAbsences(IEnumerable<AbsencePostDto> absencePostDtos, string courseCode, string semesterTitle, string group)
         {
-            try
+            var courseGroupId = await FindCourseGroupId(courseCode, semesterTitle, group);
+            if (courseGroupId == 0)
+                return OperationResult.NotFound("Course group not found.");
+
+            var dtos = absencePostDtos.ToList();
+            var studentIds = dtos.Select(d => d.StudentId).Distinct().ToList();
+            var enrolledIds = await context.Enrolls
+                .Where(e => e.CourseGroupId == courseGroupId && studentIds.Contains(e.StudentId))
+                .Select(e => e.StudentId)
+                .ToListAsync();
+
+            var missing = studentIds.Except(enrolledIds).ToList();
+            if (missing.Count > 0)
+                return OperationResult.NotFound($"Students not enrolled in this course group: {string.Join(", ", missing)}.");
+
+            var existing = await context.Records
+                .Where(r => r.CourseGroupId == courseGroupId && studentIds.Contains(r.StudentId))
+                .Select(r => new { r.StudentId, r.Week })
+                .ToListAsync();
+            var existingKeys = existing.Select(r => (r.StudentId, r.Week)).ToHashSet();
+
+            foreach (var dto in dtos)
             {
-                var courseGroupId = context.CourseGroups
-                    .Where(cg => cg.CourseCode == courseCode && cg.SemesterTitle == semesterTitle && cg.Group == group)
-                    .Select(cg => cg.Id)
-                    .FirstOrDefault();
-
-                if (courseGroupId == 0)
+                foreach (var week in dto.Week.Distinct())
                 {
-                    return "Course Group Not Found";
-                }
-
-                foreach (var dto in absencePostDtos)
-                {
-
-                    // Check if the student with the given ID exists
-                    var student = await context.Students.FindAsync(dto.StudentId);
-                    if (student == null)
+                    if (existingKeys.Add((dto.StudentId, week)))
                     {
-                        // Student not found, handle accordingly
-                        return $"Student with ID {dto.StudentId} Not Found";
-                    }
-                    // Check if the week collection is not null and not empty
-                   
-                        foreach (var week in dto.Week)
+                        context.Records.Add(new Record
                         {
-                            // Check if the record exists for this student and course group for the current week
-                            var record = await context.Records.FirstOrDefaultAsync(r => r.StudentId == dto.StudentId && r.CourseGroupId == courseGroupId && r.Week == week);
-
-                            if (record == null)
-                            {
-                                // If the record doesn't exist, create a new one
-                                record = new Record
-                                {
-                                    StudentId = dto.StudentId,
-                                    CourseGroupId = courseGroupId,
-                                    Week = week
-                                };
-
-                                await context.Records.AddAsync(record);
-                            }
-                            else
-                            {
-                                // If the record exists, update the week
-                                record.Week = week;
-                                context.Records.Update(record);
-                            }
-                        }
+                            StudentId = dto.StudentId,
+                            CourseGroupId = courseGroupId,
+                            Week = week
+                        });
                     }
-                await context.SaveChangesAsync();
-                return "Absences Added successfully";
+                }
             }
-            catch (Exception ex)
-            {
-                // Handle exceptions accordingly
-                throw new Exception($"An error occurred: {ex.Message}");
-            }
+
+            await context.SaveChangesAsync();
+            return OperationResult.Ok("Absences Added successfully");
+        }
+        #endregion
+        #region Ownership
+        public Task<bool> TeachesCourseGroup(int instructorId, string courseCode, string semesterTitle, string group)
+        {
+            return context.Lectures.AnyAsync(l =>
+                l.InstructorId == instructorId &&
+                l.CourseGroup!.CourseCode == courseCode &&
+                l.CourseGroup.SemesterTitle == semesterTitle &&
+                l.CourseGroup.Group == group);
         }
 
-
+        private Task<int> FindCourseGroupId(string courseCode, string semesterTitle, string group)
+        {
+            return context.CourseGroups
+                .Where(cg => cg.CourseCode == courseCode && cg.SemesterTitle == semesterTitle && cg.Group == group)
+                .Select(cg => cg.Id)
+                .FirstOrDefaultAsync();
+        }
         #endregion
         #region Class List
         public async Task<IEnumerable<Student>> GetStudentsInCourseGroup(string courseCode, string semesterTitle, string group)
         {
-            var courseGroupId = context.CourseGroups
-              .Where(cg => cg.CourseCode == courseCode && cg.SemesterTitle == semesterTitle && cg.Group == group)
-              .Select(cg => cg.Id).FirstOrDefault();
-            //get the students in the course group
-            var studentsInCourseGroup = await (
+            var courseGroupId = await FindCourseGroupId(courseCode, semesterTitle, group);
+            return await (
                 from student in context.Students
                 join enroll in context.Enrolls on student.Id equals enroll.StudentId
                 where enroll.CourseGroupId == courseGroupId
                 select new Student
                 {
                     Id = student.Id,
-                    Name = student.Name
+                    Name = student.Name,
+                    Email = student.Email
                 }
             ).ToListAsync();
-            return studentsInCourseGroup;
         }
-
         #endregion
     }
 }
