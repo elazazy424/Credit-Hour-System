@@ -1,0 +1,62 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build-test:
+    runs-on: ubuntu-latest
+    env:
+      # Docker is available on GitHub runners, so the SQL Server (Testcontainers) test must run, not skip.
+      CHS_DOCKER_TESTS: "1"
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Restore
+        run: dotnet restore "Credit Hours System.Api.sln"
+
+      - name: Build
+        run: dotnet build "Credit Hours System.Api.sln" --no-restore -c Release
+
+      - name: Check the model matches the migrations
+        run: |
+          dotnet tool restore
+          dotnet ef migrations has-pending-model-changes --project CHS.DAL --startup-project "Credit Hours System.Api" --no-build -c Release
+
+      - name: Test
+        run: dotnet test CHS.Tests --no-build -c Release --logger trx --collect:"XPlat Code Coverage" --results-directory TestResults
+
+      - name: Vulnerable packages
+        run: |
+          dotnet list "Credit Hours System.Api.sln" package --vulnerable --include-transitive 2>&1 | tee vulnerable.txt
+          ! grep -q -E "Critical|High" vulnerable.txt
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: test-results
+          path: TestResults
+
+  docker:
+    runs-on: ubuntu-latest
+    needs: build-test
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build image
+        run: docker build -t credit-hours-api:${{ github.sha }} .
+      - name: Scan image (Trivy)
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          image-ref: credit-hours-api:${{ github.sha }}
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
+          exit-code: "1"

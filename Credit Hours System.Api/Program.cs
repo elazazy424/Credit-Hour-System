@@ -1,201 +1,248 @@
+using Asp.Versioning;
+using Azure.Identity;
+using CHS.Api.Authorization;
+using CHS.Api.Infrastructure;
 using CHS.BLL;
-using CHS.BLL.Interfaces;
-using CHS.BLL.Repositories;
+using CHS.BLL.Common;
 using CHS.BLL.Services;
 using CHS.DAL;
-using Credit_Hours_System.Api.Extenstions;
-using Credit_Hours_System.Api.Infrastructure;
-using Credit_Hours_System.Api.Services;
+using CHS.DAL.Entities;
+using CHS.DAL.Identity;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Diagnostics.HealthChecks;
+using Microsoft.AspNetCore.HttpOverrides;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.OData;
-using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
+using Microsoft.IdentityModel.Tokens;
 using Microsoft.OData.ModelBuilder;
-using Microsoft.OpenApi;
+using OpenTelemetry;
+using OpenTelemetry.Metrics;
+using OpenTelemetry.Resources;
+using OpenTelemetry.Trace;
 using Serilog;
-using Serilog.Events;
-using System.Security.Claims;
+using Swashbuckle.AspNetCore.SwaggerGen;
+using System.Text.Json.Serialization;
 using System.Threading.RateLimiting;
 
-namespace Credit_Hours_System.Api
+var builder = WebApplication.CreateBuilder(args);
+var configuration = builder.Configuration;
+
+// Secrets from Azure Key Vault (managed identity in Azure, developer login locally). Names use "--" for ":".
+if (configuration["KeyVault:Uri"] is { Length: > 0 } vaultUri)
+    configuration.AddAzureKeyVault(new Uri(vaultUri), new DefaultAzureCredential());
+
+builder.Host.UseSerilog((context, logger) => logger.ReadFrom.Configuration(context.Configuration).WriteTo.Console());
+
+#region Data
+builder.Services.AddHttpContextAccessor();
+builder.Services.AddScoped<ICurrentUserAccessor, HttpCurrentUserAccessor>();
+builder.Services.AddScoped<AuditSaveChangesInterceptor>();
+if (!builder.Environment.IsEnvironment("Testing"))
 {
-    public class Program
-    {
-        public static async Task Main(string[] args)
-        {
-            var builder = WebApplication.CreateBuilder(args);
-
-            // OData model builder
-            var odataBuilder = new ODataConventionModelBuilder();
-            odataBuilder.EntitySet<LogDto>("Logs");
-
-            // Serilog: console + daily rolling file
-            Serilog.Log.Logger = new LoggerConfiguration()
-                .MinimumLevel.Information()
-                .WriteTo.Console()
-                .WriteTo.File("Logs/log-.txt", rollingInterval: RollingInterval.Day)
-                .CreateLogger();
-
-            try
-            {
-                Serilog.Log.Information("Starting Credit Hours System API");
-
-                builder.Host.UseSerilog();
-
-                builder.Services.AddControllers()
-                    .AddOData(options =>
-                    {
-                        options.Select().Filter().OrderBy().Expand().Count().SetMaxTop(100)
-                               .AddRouteComponents("odata", odataBuilder.GetEdmModel());
-                    });
-
-                // Errors: one global handler, RFC 7807 ProblemDetails bodies
-                builder.Services.AddProblemDetails();
-                builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
-
-                builder.Services.AddEndpointsApiExplorer();
-                builder.Services.AddSwaggerGen(c =>
-                {
-                    c.SwaggerDoc("v1", new OpenApiInfo { Title = "CreditHours API", Version = "v1" });
-                    c.AddSecurityDefinition("Bearer", new OpenApiSecurityScheme
-                    {
-                        Type = SecuritySchemeType.Http,
-                        Scheme = "bearer",
-                        BearerFormat = "JWT",
-                        Description = "Paste the token from POST /api/Account/login"
-                    });
-                    c.AddSecurityRequirement(document => new OpenApiSecurityRequirement
-                    {
-                        [new OpenApiSecuritySchemeReference("Bearer", document)] = new List<string>()
-                    });
-                });
-
-                // DB contexts
-                builder.Services.AddDbContext<CreditHoursSystemContext>(options =>
-                    options.UseSqlServer(builder.Configuration.GetConnectionString("DefaultConnection")));
-
-                builder.Services.AddDbContext<CHS.DAL.Identity.CreditHoursSystemIdentityDbContext>(options =>
-                    options.UseSqlServer(builder.Configuration.GetConnectionString("IdentityConnection")));
-
-                // DI registrations
-                builder.Services.AddScoped<IUnitOfWork, UnitOfWork>();
-                builder.Services.AddScoped<IInstructorRepository, InstructorRepository>();
-                builder.Services.AddScoped<IStudentRepository, StudentRepository>();
-                builder.Services.AddIdentityServices(builder.Configuration);
-                builder.Services.AddScoped<ITokenService, TokenService>();
-                builder.Services.AddScoped<ILogsRepository, LogsRepository>();
-
-                builder.Services.Configure<SmtpOptions>(builder.Configuration.GetSection("Smtp"));
-                builder.Services.AddScoped<IEmailSender, SmtpEmailSender>();
-
-                builder.Services.Configure<OpenAIOptions>(builder.Configuration.GetSection("OpenAI"));
-                builder.Services.AddHttpClient<ChatBotService>(client => client.Timeout = TimeSpan.FromSeconds(30));
-
-                // CORS: only the origins listed in Cors:AllowedOrigins. In Development, any origin if none are listed.
-                var allowedOrigins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? Array.Empty<string>();
-                builder.Services.AddCors(options =>
-                {
-                    options.AddDefaultPolicy(policy =>
-                    {
-                        if (allowedOrigins.Length > 0)
-                            policy.WithOrigins(allowedOrigins);
-                        else if (builder.Environment.IsDevelopment())
-                            policy.AllowAnyOrigin();
-
-                        policy.AllowAnyMethod().AllowAnyHeader();
-                    });
-                });
-
-                // Rate limits: login/register/reset per IP, chatbot per user
-                builder.Services.AddRateLimiter(options =>
-                {
-                    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
-                    options.AddPolicy(RateLimitPolicies.Auth, httpContext =>
-                        RateLimitPartition.GetFixedWindowLimiter(
-                            httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown",
-                            _ => new FixedWindowRateLimiterOptions { PermitLimit = 20, Window = TimeSpan.FromMinutes(1) }));
-                    options.AddPolicy(RateLimitPolicies.ChatBot, httpContext =>
-                        RateLimitPartition.GetFixedWindowLimiter(
-                            httpContext.User.FindFirst(ClaimTypes.NameIdentifier)?.Value ?? httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown",
-                            _ => new FixedWindowRateLimiterOptions { PermitLimit = 10, Window = TimeSpan.FromMinutes(1) }));
-                });
-
-                var app = builder.Build();
-
-                try
-                {
-                    await IdentitySeeder.SeedAsync(app.Services, app.Configuration, app.Logger);
-                }
-                catch (Exception ex)
-                {
-                    // Don't stop the API if the identity database is unreachable at startup.
-                    app.Logger.LogError(ex, "Seeding roles/admin failed. Check the IdentityConnection connection string.");
-                }
-
-                app.UseExceptionHandler();
-
-                // Serilog request logging (console/file)
-                app.UseSerilogRequestLogging(options =>
-                {
-                    options.MessageTemplate = "HTTP {RequestMethod} {RequestPath} responded {StatusCode} in {Elapsed:0.0000}ms";
-                    options.GetLevel = (httpContext, elapsed, ex) =>
-                        ex != null || httpContext.Response.StatusCode > 499
-                            ? LogEventLevel.Error
-                            : LogEventLevel.Information;
-
-                    options.EnrichDiagnosticContext = (diagnosticContext, httpContext) =>
-                    {
-                        diagnosticContext.Set("RequestHost", httpContext.Request.Host.Value);
-                        diagnosticContext.Set("RequestScheme", httpContext.Request.Scheme);
-                        diagnosticContext.Set("RemoteIP", httpContext.Connection.RemoteIpAddress);
-                        diagnosticContext.Set("UserAgent", httpContext.Request.Headers.UserAgent.FirstOrDefault());
-
-                        if (httpContext.User?.Identity?.IsAuthenticated == true)
-                        {
-                            diagnosticContext.Set("UserId", httpContext.User.FindFirst(ClaimTypes.NameIdentifier)?.Value ?? httpContext.User.Identity.Name);
-                        }
-                    };
-                });
-
-                // Swagger only in Development (or when Swagger:Enabled is true)
-                if (app.Environment.IsDevelopment() || app.Configuration.GetValue<bool>("Swagger:Enabled"))
-                {
-                    app.UseSwagger();
-                    app.UseSwaggerUI(c =>
-                    {
-                        c.SwaggerEndpoint("/swagger/v1/swagger.json", "CreditHours API V1");
-                        c.RoutePrefix = "swagger";
-                    });
-                }
-
-                if (!app.Environment.IsDevelopment())
-                {
-                    app.UseHsts();
-                }
-
-                app.UseStaticFiles();
-                app.UseCors();
-
-                app.UseAuthentication();
-
-                // Custom middleware that logs every request to the Logs table (after authentication so the user is known)
-                app.UseMiddleware<RequestResponseLoggingMiddleware>();
-
-                app.UseAuthorization();
-                app.UseRateLimiter();
-
-                app.MapControllers();
-
-                Serilog.Log.Information("Credit Hours System API started successfully");
-                await app.RunAsync();
-            }
-            catch (Exception ex) when (ex is not HostAbortedException)
-            {
-                Serilog.Log.Fatal(ex, "Application terminated unexpectedly");
-            }
-            finally
-            {
-                Serilog.Log.CloseAndFlush();
-            }
-        }
-    }
+    var connectionString = configuration.GetConnectionString("DefaultConnection")
+        ?? throw new InvalidOperationException("ConnectionStrings:DefaultConnection is not set.");
+    builder.Services.AddDbContext<AppDbContext>((sp, options) => options
+        .UseSqlServer(connectionString, sql => sql.CommandTimeout(60))
+        .AddInterceptors(sp.GetRequiredService<AuditSaveChangesInterceptor>()));
 }
+
+builder.Services.AddIdentityCore<AppUser>(options =>
+    {
+        options.User.RequireUniqueEmail = true;
+        options.Password.RequiredLength = 8;
+        options.Password.RequireNonAlphanumeric = false;
+        options.Lockout.MaxFailedAccessAttempts = 5;
+        options.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(15);
+    })
+    .AddRoles<IdentityRole>()
+    .AddEntityFrameworkStores<AppDbContext>()
+    .AddDefaultTokenProviders();
+
+builder.Services.AddBusinessServices(configuration);
+#endregion
+
+#region Authentication and authorization
+var jwtOptions = configuration.GetSection("Jwt").Get<JwtOptions>() ?? new JwtOptions();
+using (var loggerFactory = LoggerFactory.Create(l => l.AddConsole()))
+    builder.Services.AddSingleton(new JwtKeyRing(jwtOptions, builder.Environment, loggerFactory.CreateLogger("Jwt")));
+builder.Services.AddSingleton<IAccessTokenFactory, JwtAccessTokenFactory>();
+
+builder.Services.AddAuthentication(AuthSchemes.Local)
+    .AddJwtBearer(AuthSchemes.Local, _ => { })
+    .AddJwtBearer(AuthSchemes.Sso, options =>
+    {
+        // University identity provider. Without Sso:Authority every SSO token is rejected.
+        options.MapInboundClaims = false;
+        options.Authority = configuration["Sso:Authority"];
+        options.Audience = configuration["Sso:Audience"];
+        options.RequireHttpsMetadata = !builder.Environment.IsDevelopment();
+        if (string.IsNullOrEmpty(options.Authority))
+            options.TokenValidationParameters = new TokenValidationParameters { ValidateIssuerSigningKey = true, IssuerSigningKeys = [] };
+    });
+
+// Local tokens are validated with every key in the key ring, so keys can be rotated without signing everyone out.
+builder.Services.AddOptions<JwtBearerOptions>(AuthSchemes.Local).Configure<JwtKeyRing>((options, keys) =>
+{
+    options.MapInboundClaims = false;
+    options.TokenValidationParameters = new TokenValidationParameters
+    {
+        ValidIssuer = keys.Options.Issuer,
+        ValidAudience = keys.Options.Audience,
+        IssuerSigningKeys = keys.SecurityKeys,
+        ValidateIssuerSigningKey = true,
+        ValidateLifetime = true,
+        ClockSkew = TimeSpan.FromSeconds(30),
+        NameClaimType = AppClaimTypes.Name,
+        RoleClaimType = AppClaimTypes.Role
+    };
+});
+
+builder.Services.AddAuthorization(Policies.Add);
+builder.Services.AddScoped<IAuthorizationHandler, StudentAccessHandler>();
+builder.Services.AddScoped<IAuthorizationHandler, SectionAccessHandler>();
+builder.Services.AddScoped<IAuthorizationHandler, EnrollmentAdvisorHandler>();
+#endregion
+
+#region MVC, OData, versioning, Swagger
+var odata = new ODataConventionModelBuilder();
+odata.EntitySet<RequestLog>("Logs");
+
+builder.Services.AddControllers()
+    .AddJsonOptions(o => o.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()))
+    .AddOData(o => o.Select().Filter().OrderBy().Count().SetMaxTop(1000).AddRouteComponents("odata", odata.GetEdmModel()));
+builder.Services.AddRouting(o => o.LowercaseUrls = true);
+
+builder.Services.AddApiVersioning(o =>
+    {
+        o.DefaultApiVersion = new ApiVersion(1, 0);
+        o.ReportApiVersions = true;
+        o.ApiVersionReader = new UrlSegmentApiVersionReader();
+    })
+    .AddMvc()
+    .AddApiExplorer(o =>
+    {
+        o.GroupNameFormat = "'v'VVV";
+        o.SubstituteApiVersionInUrl = true;
+    });
+
+builder.Services.AddProblemDetails();
+builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
+builder.Services.AddEndpointsApiExplorer();
+builder.Services.AddTransient<IConfigureOptions<SwaggerGenOptions>, ConfigureSwaggerOptions>();
+builder.Services.AddSwaggerGen();
+#endregion
+
+#region Cross-cutting
+var allowedOrigins = configuration.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? [];
+builder.Services.AddCors(o => o.AddDefaultPolicy(policy =>
+{
+    if (allowedOrigins.Length > 0)
+        policy.WithOrigins(allowedOrigins);
+    else if (builder.Environment.IsDevelopment())
+        policy.AllowAnyOrigin();
+    policy.AllowAnyMethod().AllowAnyHeader().WithExposedHeaders("api-supported-versions");
+}));
+
+builder.Services.AddRateLimiter(options =>
+{
+    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    static string UserOrIp(HttpContext c) => c.User.GetUserId() ?? c.Connection.RemoteIpAddress?.ToString() ?? "unknown";
+
+    options.AddPolicy(RateLimitPolicies.Auth, c => RateLimitPartition.GetFixedWindowLimiter(
+        c.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = configuration.GetValue("RateLimits:AuthPerMinute", 20), Window = TimeSpan.FromMinutes(1) }));
+    options.AddPolicy(RateLimitPolicies.ChatBot, c => RateLimitPartition.GetFixedWindowLimiter(UserOrIp(c),
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = 10, Window = TimeSpan.FromMinutes(1) }));
+    options.AddPolicy(RateLimitPolicies.Registration, c => RateLimitPartition.GetTokenBucketLimiter(UserOrIp(c),
+        _ => new TokenBucketRateLimiterOptions
+        {
+            TokenLimit = configuration.GetValue("RateLimits:EnrollBurst", 10),
+            TokensPerPeriod = 1,
+            ReplenishmentPeriod = TimeSpan.FromSeconds(2),
+            QueueLimit = 0
+        }));
+});
+
+builder.Services.Configure<ForwardedHeadersOptions>(o =>
+{
+    o.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+    o.KnownIPNetworks.Clear();
+    o.KnownProxies.Clear();
+});
+
+builder.Services.AddHealthChecks().AddDbContextCheck<AppDbContext>("database", tags: ["ready"]);
+
+builder.Services.AddOpenTelemetry()
+    .ConfigureResource(r => r.AddService(configuration["OpenTelemetry:ServiceName"] ?? "credit-hours-api"))
+    .WithTracing(t => t.AddAspNetCoreInstrumentation(o => o.Filter = c => !c.Request.Path.StartsWithSegments("/health"))
+        .AddHttpClientInstrumentation())
+    .WithMetrics(m => m.AddAspNetCoreInstrumentation().AddHttpClientInstrumentation());
+if (!string.IsNullOrEmpty(configuration["OTEL_EXPORTER_OTLP_ENDPOINT"]))
+    builder.Services.AddOpenTelemetry().UseOtlpExporter();
+
+builder.Services.AddSingleton<RequestLogQueue>();
+builder.Services.AddHostedService<RequestLogWriter>();
+
+builder.Services.Configure<SmtpOptions>(configuration.GetSection("Smtp"));
+builder.Services.AddScoped<IEmailSender, SmtpEmailSender>();
+builder.Services.Configure<OutboxOptions>(configuration.GetSection("Outbox"));
+builder.Services.AddHttpClient(OutboxDispatcher.HttpClientName, c => c.Timeout = TimeSpan.FromSeconds(15));
+builder.Services.AddSingleton<OutboxDispatcher>();
+if (configuration.GetValue("Outbox:Enabled", true))
+    builder.Services.AddHostedService(sp => sp.GetRequiredService<OutboxDispatcher>());
+
+builder.Services.Configure<OpenAIOptions>(configuration.GetSection("OpenAI"));
+builder.Services.AddHttpClient<ChatBotService>(c => c.Timeout = TimeSpan.FromSeconds(30));
+#endregion
+
+var app = builder.Build();
+
+try
+{
+    await Seeder.RunAsync(app.Services, app.Configuration, app.Logger);
+}
+catch (Exception ex)
+{
+    // Keep the API up (health/ready reports the database) instead of crash-looping.
+    app.Logger.LogError(ex, "Startup seeding failed. Check ConnectionStrings:DefaultConnection.");
+}
+
+if (configuration.GetValue<bool>("ForwardedHeaders:Enabled"))
+    app.UseForwardedHeaders();
+
+app.UseExceptionHandler();
+app.UseStatusCodePages();
+app.UseSecurityHeaders();
+
+if (!app.Environment.IsDevelopment())
+    app.UseHsts();
+if (configuration.GetValue("Https:Redirect", true))
+    app.UseHttpsRedirection();
+
+if (app.Environment.IsDevelopment() || configuration.GetValue<bool>("Swagger:Enabled"))
+{
+    app.UseSwagger();
+    app.UseSwaggerUI(ui =>
+    {
+        foreach (var description in app.DescribeApiVersions())
+            ui.SwaggerEndpoint($"/swagger/{description.GroupName}/swagger.json", $"Credit Hours System API {description.GroupName}");
+    });
+}
+
+app.UseCors();
+app.UseAuthentication();
+app.UseRateLimiter();
+app.UseMiddleware<RequestLoggingMiddleware>();
+app.UseAuthorization();
+
+app.MapControllers();
+app.MapHealthChecks("/health/live", new HealthCheckOptions { Predicate = _ => false });
+app.MapHealthChecks("/health/ready", new HealthCheckOptions { Predicate = c => c.Tags.Contains("ready") });
+
+app.Run();
+
+/// <summary>Entry point; public so integration tests can host the API with WebApplicationFactory.</summary>
+public partial class Program { }

@@ -1,101 +1,117 @@
-### Credit-Hour System: Graduation Project Overview
+# Credit Hours System
 
-**Project Description:**
+A REST API for a university credit-hour system: academic structure and catalog, semesters and timetables,
+student registration with all the academic rules, the grade approval workflow, academic standing, transcripts
+and degree audits. Built with ASP.NET Core 10, EF Core 10 and SQL Server.
 
-Credit-Hour System is a sophisticated web application developed using .NET Core, designed to streamline academic management processes for educational institutions. The system provides a robust API, adhering to SOLID principles and structured using a three-tier architecture, ensuring high maintainability, scalability, and performance. The application caters to both instructors and students, offering distinct modules for each user group to efficiently manage their academic activities.
+## Features
 
-**Key Features:**
+**Academic structure**
+- Faculties → departments (with a head) → programs with study plans (mandatory/elective courses, recommended level)
+- Courses with any number of prerequisites and corequisites (loops are rejected)
+- Semesters with an academic calendar: registration window, add/drop and withdraw deadlines
+- Rooms with capacity; sections with weekly meetings — room, instructor and section clashes are rejected,
+  and the room must fit the section
 
-1. **Instructor Module:**
-   - **Get Instructor Timetable:** Instructors can view their scheduled classes and commitments for the semester, ensuring efficient time management.
-   - **Post Grades to Students:** Instructors can submit grades for their students, maintaining academic records and facilitating performance tracking.
-   - **Post Absence:** Instructors can mark student absences, providing an accurate attendance record for each class.
-   - **Get Evaluation Sheet:** Instructors can access evaluation sheets, offering a comprehensive overview of student performance and feedback.
+**Registration**
+- One call checks everything and says why: student status, holds, registration window, duplicates, retakes,
+  prerequisites/corequisites, credit-hour limit by GPA (21/18/12; summer 9/6), timetable clashes, seats
+- Seats are taken with one atomic update, so a section is never oversold under load
+- Optional advisor approval; waitlists with automatic promotion when a seat frees up
+- Drop before the add/drop deadline, withdraw with **W** before the withdraw deadline
+- Holds (financial, disciplinary, ...) that block registration; the finance system can set them through an API
 
-2. **Student Module:**
-   - **Get Timetable:** Students can view their class schedules, ensuring they are aware of their commitments and can manage their time effectively.
-   - **Enroll in a Course:** Students can enroll in courses, provided they have completed the prerequisite courses, supporting academic progression.
-   - **Withdraw Course:** Students can withdraw from courses, offering flexibility in managing their course load.
-   - **Show Results in Courses:** Students can view their grades and performance in enrolled courses, enabling them to track their academic progress.
-   - **Show Finished and Unfinished Courses and Their Hours:** Students can see a detailed breakdown of completed and pending courses, along with their respective credit hours, aiding in academic planning.
-   - **Enroll in Course if Grade is Unsatisfactory:** Students dissatisfied with their grades can re-enroll in courses, providing an opportunity for grade improvement.
+**Grades and records**
+- Workflow: instructor draft → submit → department head approves (or returns) → registrar publishes → locked
+- Corrections after publishing need a reason and are recorded in the audit log
+- Weekly attendance; too many absences bar the student from the final exam
+- GPA with the best attempt of retaken courses; standing per semester: Good, Dean's List, Probation,
+  Final warning, Dismissed
+- Transcript and enrollment certificate as PDF; degree audit against the study plan
 
-**Architecture:**
+**Platform**
+- `/api/v1/...` with URL versioning, paging, ProblemDetails errors, Swagger with XML docs
+- JWT access tokens (15 min) + rotating refresh tokens with reuse detection; signing-key rotation;
+  optional university SSO (Entra ID / OIDC) token exchange
+- Role and resource policies: a student sees only their record, an advisor their advisees, an instructor
+  their sections, a department head their department's grade approvals
+- Audit trail of every change; API request log (secrets and personal IDs redacted) for the Power BI report
+  via `/odata/Logs`
+- In-app notifications and emails; webhooks to LMS/finance systems through a transactional outbox (HMAC-signed)
+- Bulk import of students and courses from CSV/Excel (validated, all-or-nothing, dry run)
+- Health checks, OpenTelemetry traces/metrics, rate limits, security headers, Azure Key Vault support
+- Docker and docker-compose; GitHub Actions CI (tests, SQL Server tests in Docker, vulnerable packages,
+  image scan), CodeQL and Dependabot; k6 registration-day load test
 
-- **SOLID Principles:**
-  - The application strictly follows SOLID principles, ensuring a clean, maintainable, and extensible codebase. This approach enhances the quality of the code and facilitates future development and maintenance.
+## Projects
 
-- **Three-Tier Architecture:**
-  - The project is divided into three main layers:
-    - **Presentation Layer:** Exposes APIs for user interactions and data retrieval, implemented using .NET Core.
-    - **Business Logic Layer (BLL):** Contains business rules and logic, implemented with C# services and managers.
-    - **Data Access Layer (DAL):** Manages data storage and retrieval, implemented using Entity Framework and repositories.
+| Project | Contents |
+|---|---|
+| `CHS.DAL` | Entities, `AppDbContext` (Identity + domain in one database), audit interceptor, migrations |
+| `CHS.BLL` | Business services, academic policies (grading, hour limits, standing, attendance), DTOs |
+| `Credit Hours System.Api` | Controllers (`Controllers/V1`), authorization, middleware, background workers, startup |
+| `CHS.Tests` | Policy, service, API (in-memory) and SQL Server (Testcontainers) tests |
 
-**Technology Stack:**
+## Run locally
 
-- **Backend:**
-  - ASP.NET Core (.NET 10) for API development, JWT authentication with roles
-  - C# for business logic implementation
-  - Entity Framework Core 10 for data access
-  - xUnit tests (`CHS.Tests`)
+### With Docker
 
-- **Database:**
-  - SQL Server for storing academic data and user information
+```powershell
+Copy-Item .env.example .env   # then fill in the values
+docker compose up --build
+```
 
-**Development Tools:**
+Open http://localhost:8080/swagger. Demo data is loaded; demo logins (`registrar`, `head`, `lecturer`,
+`20260001`…`20260003`) use `DEMO_PASSWORD`, and `admin` uses `ADMIN_PASSWORD`.
 
-- Visual Studio for development and debugging
-- Git for version control
-- SQL Server Management Studio for database management
+### With the .NET SDK
 
-**How to Run:**
+Requirements: .NET 10 SDK and SQL Server (LocalDB, Express or Docker).
 
-Requirements: .NET 10 SDK and SQL Server.
+```powershell
+cd "Credit Hours System.Api"
+dotnet user-secrets set "ConnectionStrings:DefaultConnection" "Server=.;Database=CreditHoursSystem;Trusted_Connection=True;TrustServerCertificate=True"
+dotnet user-secrets set "SeedAdmin:UserName" "admin"
+dotnet user-secrets set "SeedAdmin:Password" "<a strong password>"
+dotnet user-secrets set "Seed:DemoPassword" "<password for the demo accounts>"
+dotnet run
+```
 
-1. Clone the repository and open `Credit Hours System.Api.sln`.
-2. Set the connection strings in `Credit Hours System.Api/appsettings.json` (`DefaultConnection`, `IdentityConnection`).
-3. Keep secrets out of the repository with user secrets, run from the `Credit Hours System.Api` folder:
-   ```
-   dotnet user-secrets set "Jwt:Key" "<at least 32 random characters>"
-   dotnet user-secrets set "SeedAdmin:UserName" "admin"
-   dotnet user-secrets set "SeedAdmin:Email" "admin@example.com"
-   dotnet user-secrets set "SeedAdmin:Password" "<strong password>"
-   dotnet user-secrets set "OpenAI:ApiKey" "<your OpenAI key>"        # optional, for the chatbot
-   dotnet user-secrets set "Logs:ApiKey" "<random key for Power BI>"   # optional, for the logs feed
-   ```
-4. Apply the database migrations from the solution folder:
-   ```
-   dotnet tool restore
-   dotnet ef database update --project CHS.DAL --startup-project "Credit Hours System.Api" --context CreditHoursSystemContext
-   dotnet ef database update --project CHS.DAL --startup-project "Credit Hours System.Api" --context CreditHoursSystemIdentityDbContext
-   ```
-5. Run the API: `dotnet run --project "Credit Hours System.Api"`. Swagger is at `/swagger` in Development.
-6. Run the tests: `dotnet test`.
+In Development the database is migrated and demo data is added on startup, and a temporary JWT key is used
+if none is configured. Then:
 
-**Accounts and roles:**
+1. `POST /api/v1/auth/login` with the admin account, and paste the `accessToken` into Swagger's **Authorize**.
+2. `POST /api/v1/auth/refresh` with the `refreshToken` when the access token expires.
 
-- On startup the API creates the `Admin`, `Student` and `Instructor` roles, and the admin account from `SeedAdmin`.
-- Anyone can register with `POST /api/Account/register`, but a new account has no access until an admin calls
-  `POST /api/Roles/assign` with the user name, the role and the `studentId` or `instructorId` it belongs to.
-  The user then logs in again to get a token with that role.
-- Students can only read and change their own data. Instructors can only see their own timetable and manage
-  grades and absences for the course groups they teach. Admins can do everything.
-- Password reset links are sent by email (configure the `Smtp` section). In Development without SMTP, the link is written to the log.
+### Tests
 
-**Other settings (`appsettings.json`):**
+```powershell
+dotnet test CHS.Tests
+```
 
-- `Jwt:DurationInHours`: how long a login token lasts (default 8).
-- `Cors:AllowedOrigins`: the front-end URLs allowed to call the API. Empty means any origin in Development and none in Production.
-- `App:PasswordResetUrl`: the front-end page that receives `token` and `username` for password resets.
-- `Swagger:Enabled`: turn Swagger on outside Development.
-- `Logs:ApiKey`: if set, Power BI can read `/odata/Logs` by sending the `X-Api-Key` header. Admins can always read it.
+The SQL Server test runs when Docker is available (always in CI) and is skipped otherwise.
 
-**Swagger Screenshots:**
+## Main endpoints
 
-![image](https://github.com/elazazy424/Credit-Hour-System/assets/73352569/1f056f8c-cfd4-458d-b1ea-2db7b7544fe9)
-![image](https://github.com/elazazy424/Credit-Hour-System/assets/73352569/b2b2949e-3851-463a-b8d0-833bd40d7911)
-![image](https://github.com/elazazy424/Credit-Hour-System/assets/73352569/ba9e67c1-fb32-4236-9278-ea21a7e92a5d)
+| Area | Endpoints |
+|---|---|
+| Auth | `POST auth/login`, `auth/refresh`, `auth/logout`, `auth/forgot-password`, `auth/reset-password`, `auth/sso/exchange`, `GET auth/me` |
+| Users (admin) | `GET/POST users`, `POST users/roles`, `GET roles` |
+| Catalog | `faculties`, `departments`, `programs` (+ `/study-plan`), `courses` (+ `/requisites`, `/import`) |
+| Scheduling | `semesters` (+ `/current`), `rooms`, `sections` (+ `/meetings`, `/roster`, `/waitlist`) |
+| Registration | `students/{id}/available-sections/{semesterId}`, `students/{id}/registration/{semesterId}`, `POST/DELETE students/{id}/enrollments`, `students/{id}/waitlist`, `enrollments/pending-approval`, `enrollments/{id}/decision` |
+| Grades | `sections/{id}/grades` (GET/PUT), `/grades/submit`, `/approve`, `/return`, `/publish`, `sections/{id}/attendance`, `enrollments/{id}/grade-correction` |
+| Records | `students/{id}/transcript`, `/transcript.pdf`, `/enrollment-certificate/{semesterId}`, `/degree-audit`, `/holds`, `students/import` |
+| Other | `instructors` (+ `/timetable`, `/advisees`), `notifications`, `audit`, `chatbot`, `integrations/finance/holds`, `/odata/Logs`, `/health/live`, `/health/ready` |
 
-**Conclusion:**
+All routes are under `/api/v1/` except OData and health.
 
-Credit-Hour System exemplifies a robust academic management solution, offering essential functionalities for both instructors and students. By adhering to SOLID principles and utilizing a three-tier architecture, the application ensures high maintainability, scalability, and performance. It serves as an excellent foundation for further enhancements and can be extended to include additional features such as automated notifications, analytics, and reporting tools, further enriching the academic management experience.
+## Documentation
+
+- [docs/operations.md](docs/operations.md) — configuration, deployment, key rotation, registration day, backup and restore
+- [docs/data-protection.md](docs/data-protection.md) — personal data, protections, retention, subject requests
+- `tests/load/registration.js` — k6 load test for registration day
+
+## Power BI
+
+`IntegrationWithPowerBI/LogsIntegration.pbix` reads `/odata/Logs` with the `X-Api-Key` header set to `Logs:ApiKey`.

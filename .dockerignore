@@ -1,0 +1,14 @@
+**/bin/
+**/obj/
+**/Logs/
+**/*.user
+.git/
+.github/
+.vs/
+.vscode/
+CHS.Tests/
+IntegrationWithPowerBI/
+tests/
+docs/
+*.md
+.env
