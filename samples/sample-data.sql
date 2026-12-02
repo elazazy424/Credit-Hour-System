@@ -7,6 +7,8 @@
      1. Create an empty database with the schema (no demo data):
           dotnet ef database drop   --project CHS.DAL --startup-project "Credit Hours System.Api"
           dotnet ef database update --project CHS.DAL --startup-project "Credit Hours System.Api"
+        Do NOT start the API in between: in Development it adds its own demo data to an empty database.
+        If the database already has data, run samples/clear-data.sql first instead (stop the API).
      2. Run this script against that database (SSMS, Azure Data Studio or sqlcmd).
      3. Start the API. It sees the data, so it adds no demo data of its own.
    Then try the requests in samples/api-requests.http.
@@ -39,7 +41,7 @@ SET NOCOUNT ON;
 SET XACT_ABORT ON;
 
 IF EXISTS (SELECT 1 FROM dbo.Faculties)
-    THROW 50000, 'The database already has academic data. Run this script on an empty database (see the header).', 1;
+    THROW 50000, 'The database already has data (probably the API''s demo data). Stop the API, run samples/clear-data.sql, then run this script again.', 1;
 
 BEGIN TRANSACTION;
 
