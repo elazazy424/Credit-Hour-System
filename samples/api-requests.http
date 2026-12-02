@@ -1,0 +1,919 @@
+###############################################################################################
+# Credit Hours System - a sample request for every endpoint
+#
+# Works in Visual Studio 2022 17.8+ (open the file, click "Send request") and in VS Code with the
+# REST Client extension. Load samples/sample-data.sql first: the IDs below refer to that data.
+#
+# Run the LOGIN requests (section 0) first. Later requests reuse their tokens through
+# {{loginName.response.body.$.accessToken}}.
+# Every sample user has the password Test@12345.
+#
+# Requests marked  [changes data]  modify the database. The order of sections 1-9 follows the story
+# in sample-data.sql; re-load the SQL script to start again.
+###############################################################################################
+
+@baseUrl = https://localhost:44319
+@api = {{baseUrl}}/api/v1
+@password = Test@12345
+# Values from your configuration (user secrets / appsettings), only for the API-key requests
+@financeApiKey = put-Integrations:FinanceApiKey-here
+@logsApiKey = put-Logs:ApiKey-here
+
+@admin = {{loginAdmin.response.body.$.accessToken}}
+@registrar = {{loginRegistrar.response.body.$.accessToken}}
+@drAhmed = {{loginAhmed.response.body.$.accessToken}}
+@drMona = {{loginMona.response.body.$.accessToken}}
+@engOmar = {{loginOmar.response.body.$.accessToken}}
+@drLaila = {{loginLaila.response.body.$.accessToken}}
+@youssef = {{loginYoussef.response.body.$.accessToken}}
+@salma = {{loginSalma.response.body.$.accessToken}}
+@hana = {{loginHana.response.body.$.accessToken}}
+
+
+###############################################################################################
+# 0. AUTH - sign in as each sample user
+###############################################################################################
+
+### Login: admin
+# @name loginAdmin
+POST {{api}}/auth/login
+Content-Type: application/json
+
+{ "userName": "admin", "password": "{{password}}" }
+
+### Login: registrar
+# @name loginRegistrar
+POST {{api}}/auth/login
+Content-Type: application/json
+
+{ "userName": "registrar", "password": "{{password}}" }
+
+### Login: dr.ahmed (head of CSE, teaches section 9)
+# @name loginAhmed
+POST {{api}}/auth/login
+Content-Type: application/json
+
+{ "userName": "dr.ahmed", "password": "{{password}}" }
+
+### Login: dr.mona (teaches section 8, advisor of students 1, 2, 5, 6)
+# @name loginMona
+POST {{api}}/auth/login
+Content-Type: application/json
+
+{ "userName": "dr.mona", "password": "{{password}}" }
+
+### Login: eng.omar (advisor of student 3, teaches section 11)
+# @name loginOmar
+POST {{api}}/auth/login
+Content-Type: application/json
+
+{ "userName": "eng.omar", "password": "{{password}}" }
+
+### Login: dr.laila (head of Mathematics)
+# @name loginLaila
+POST {{api}}/auth/login
+Content-Type: application/json
+
+{ "userName": "dr.laila", "password": "{{password}}" }
+
+### Login: student 20230001 Youssef (student id 1) - user name or email both work
+# @name loginYoussef
+POST {{api}}/auth/login
+Content-Type: application/json
+
+{ "userName": "20230001", "password": "{{password}}" }
+
+### Login: student 20240002 Salma (student id 4)
+# @name loginSalma
+POST {{api}}/auth/login
+Content-Type: application/json
+
+{ "userName": "20240002", "password": "{{password}}" }
+
+### Login: student 20250001 Hana (student id 5)
+# @name loginHana
+POST {{api}}/auth/login
+Content-Type: application/json
+
+{ "userName": "hana.mostafa@student.example.edu", "password": "{{password}}" }
+
+### Wrong password - 400 (5 failures lock the account for 15 minutes)
+POST {{api}}/auth/login
+Content-Type: application/json
+
+{ "userName": "20230001", "password": "wrong-password" }
+
+### Who am I
+GET {{api}}/auth/me
+Authorization: Bearer {{youssef}}
+
+### Refresh tokens (a refresh token works once; sending the same one again ends all of the user's sessions)
+# @name refreshYoussef
+POST {{api}}/auth/refresh
+Content-Type: application/json
+
+{ "refreshToken": "{{loginYoussef.response.body.$.refreshToken}}" }
+
+### Logout one session (omit the body to end every session of the user)  [changes data]
+POST {{api}}/auth/logout
+Authorization: Bearer {{refreshYoussef.response.body.$.accessToken}}
+Content-Type: application/json
+
+{ "refreshToken": "{{refreshYoussef.response.body.$.refreshToken}}" }
+
+### Forgot password - always 204; the link goes to the user's email (or the outbox if SMTP is not set)
+POST {{api}}/auth/forgot-password
+Content-Type: application/json
+
+{ "userName": "20240001" }
+
+### Reset password - needs the token from the reset email; with this fake token expect 400
+POST {{api}}/auth/reset-password
+Content-Type: application/json
+
+{
+  "userName": "20240001",
+  "token": "paste-the-token-from-the-email",
+  "password": "New@Pass123",
+  "confirmPassword": "New@Pass123"
+}
+
+### SSO exchange - send the university identity provider's token. Without Sso:Authority configured: 401
+POST {{api}}/auth/sso/exchange
+Authorization: Bearer paste-an-entra-id-access-token
+
+
+###############################################################################################
+# 1. USERS AND ROLES (admin)
+###############################################################################################
+
+### List users (search by name / email, paged)
+GET {{api}}/users?search=dr.&page=1&pageSize=20
+Authorization: Bearer {{admin}}
+
+### Get one user (ids from sample-data.sql: user-admin, user-ahmed, user-s1, ...)
+GET {{api}}/users/user-s1
+Authorization: Bearer {{admin}}
+
+### Create a user  [changes data]
+POST {{api}}/users
+Authorization: Bearer {{admin}}
+Content-Type: application/json
+
+{
+  "userName": "dean.office",
+  "email": "dean.office@uni.example.edu",
+  "password": "Dean@12345",
+  "displayName": "Dean's Office"
+}
+
+### Give the new user a role (Admin, Registrar, Instructor + instructorId, Student + studentId)  [changes data]
+POST {{api}}/users/roles
+Authorization: Bearer {{admin}}
+Content-Type: application/json
+
+{ "userName": "dean.office", "role": "Registrar" }
+
+### Link an existing person: dr.karim as Instructor 5 (already linked - shows the request shape)
+POST {{api}}/users/roles
+Authorization: Bearer {{admin}}
+Content-Type: application/json
+
+{ "userName": "dr.karim", "role": "Instructor", "instructorId": 5 }
+
+### List roles
+GET {{api}}/roles
+Authorization: Bearer {{admin}}
+
+
+###############################################################################################
+# 2. CATALOG - faculties, departments, programs, courses
+###############################################################################################
+
+### Faculties: list
+GET {{api}}/faculties
+Authorization: Bearer {{youssef}}
+
+### Faculties: create  [changes data]
+# @name newFaculty
+POST {{api}}/faculties
+Authorization: Bearer {{registrar}}
+Content-Type: application/json
+
+{ "code": "BUS", "name": "Faculty of Business" }
+
+### Faculties: update  [changes data]
+PUT {{api}}/faculties/{{newFaculty.response.body.$.id}}
+Authorization: Bearer {{registrar}}
+Content-Type: application/json
+
+{ "code": "BUS", "name": "Faculty of Business Administration" }
+
+### Departments: list (optionally by faculty)
+GET {{api}}/departments?facultyId=1
+Authorization: Bearer {{youssef}}
+
+### Departments: get one
+GET {{api}}/departments/1
+Authorization: Bearer {{youssef}}
+
+### Departments: create  [changes data]
+# @name newDepartment
+POST {{api}}/departments
+Authorization: Bearer {{registrar}}
+Content-Type: application/json
+
+{ "code": "ACC", "name": "Accounting", "facultyId": {{newFaculty.response.body.$.id}}, "headInstructorId": null }
+
+### Departments: update (set a head)  [changes data]
+PUT {{api}}/departments/{{newDepartment.response.body.$.id}}
+Authorization: Bearer {{registrar}}
+Content-Type: application/json
+
+{ "code": "ACC", "name": "Accounting and Finance", "facultyId": {{newFaculty.response.body.$.id}}, "headInstructorId": null }
+
+### Programs: list (optionally by department)
+GET {{api}}/programs?departmentId=1
+Authorization: Bearer {{youssef}}
+
+### Programs: get one
+GET {{api}}/programs/1
+Authorization: Bearer {{youssef}}
+
+### Programs: create  [changes data]
+# @name newProgram
+POST {{api}}/programs
+Authorization: Bearer {{registrar}}
+Content-Type: application/json
+
+{
+  "code": "SE",
+  "name": "BSc Software Engineering",
+  "departmentId": 1,
+  "requiredCreditHours": 140,
+  "requiredElectiveHours": 12,
+  "minimumGraduationGpa": 2.0
+}
+
+### Programs: update  [changes data]
+PUT {{api}}/programs/{{newProgram.response.body.$.id}}
+Authorization: Bearer {{registrar}}
+Content-Type: application/json
+
+{
+  "code": "SE",
+  "name": "BSc Software Engineering",
+  "departmentId": 1,
+  "requiredCreditHours": 138,
+  "requiredElectiveHours": 9,
+  "minimumGraduationGpa": 2.0
+}
+
+### Study plan: get
+GET {{api}}/programs/1/study-plan
+Authorization: Bearer {{youssef}}
+
+### Study plan: add or update a course in the plan  [changes data]
+PUT {{api}}/programs/{{newProgram.response.body.$.id}}/study-plan
+Authorization: Bearer {{registrar}}
+Content-Type: application/json
+
+{ "courseId": 3, "category": "Mandatory", "recommendedLevel": 1 }
+
+### Study plan: second course (removed again below)  [changes data]
+PUT {{api}}/programs/{{newProgram.response.body.$.id}}/study-plan
+Authorization: Bearer {{registrar}}
+Content-Type: application/json
+
+{ "courseId": 10, "category": "Elective", "recommendedLevel": 3 }
+
+### Study plan: remove a course  [changes data]
+DELETE {{api}}/programs/{{newProgram.response.body.$.id}}/study-plan/10
+Authorization: Bearer {{registrar}}
+
+### Courses: list with filters and paging
+GET {{api}}/courses?search=CSE&departmentId=1&isActive=true&page=1&pageSize=10
+Authorization: Bearer {{youssef}}
+
+### Courses: get one (shows its requisites)
+GET {{api}}/courses/8
+Authorization: Bearer {{youssef}}
+
+### Courses: create  [changes data]
+# @name newCourse
+POST {{api}}/courses
+Authorization: Bearer {{registrar}}
+Content-Type: application/json
+
+{
+  "code": "CSE371",
+  "title": "Software Engineering",
+  "description": "Requirements, design, testing, project management.",
+  "creditHours": 3,
+  "departmentId": 1,
+  "isActive": true
+}
+
+### Courses: update  [changes data]
+PUT {{api}}/courses/{{newCourse.response.body.$.id}}
+Authorization: Bearer {{registrar}}
+Content-Type: application/json
+
+{
+  "code": "CSE371",
+  "title": "Software Engineering",
+  "description": "Requirements, design, testing, agile project management.",
+  "creditHours": 3,
+  "departmentId": 1,
+  "isActive": true
+}
+
+### Courses: add a prerequisite (CSE371 needs CSE201)  [changes data]
+POST {{api}}/courses/{{newCourse.response.body.$.id}}/requisites
+Authorization: Bearer {{registrar}}
+Content-Type: application/json
+
+{ "requiredCourseId": 6, "type": "Prerequisite" }
+
+### Courses: a loop is rejected (CSE101 cannot need CSE201, which needs CSE101 indirectly) - 400
+POST {{api}}/courses/3/requisites
+Authorization: Bearer {{registrar}}
+Content-Type: application/json
+
+{ "requiredCourseId": 6, "type": "Prerequisite" }
+
+### Courses: remove a requisite  [changes data]
+DELETE {{api}}/courses/{{newCourse.response.body.$.id}}/requisites/6
+Authorization: Bearer {{registrar}}
+
+### Courses: import from CSV - dry run (checks every row, saves nothing)
+POST {{api}}/courses/import?dryRun=true
+Authorization: Bearer {{registrar}}
+Content-Type: multipart/form-data; boundary=----chs
+
+------chs
+Content-Disposition: form-data; name="file"; filename="courses.csv"
+Content-Type: text/csv
+
+Code,Title,Description,CreditHours,DepartmentCode,IsActive
+CSE372,Software Testing,"Unit, integration and system testing",3,CSE,true
+MTH301,Probability and Statistics,,3,MTH,true
+------chs--
+
+### Courses: import from CSV - for real  [changes data]
+POST {{api}}/courses/import?dryRun=false
+Authorization: Bearer {{registrar}}
+Content-Type: multipart/form-data; boundary=----chs
+
+------chs
+Content-Disposition: form-data; name="file"; filename="courses.csv"
+Content-Type: text/csv
+
+Code,Title,Description,CreditHours,DepartmentCode,IsActive
+CSE372,Software Testing,"Unit, integration and system testing",3,CSE,true
+MTH301,Probability and Statistics,,3,MTH,true
+------chs--
+
+
+###############################################################################################
+# 3. SCHEDULING - semesters, rooms, sections, meetings
+###############################################################################################
+
+### Semesters: list
+GET {{api}}/semesters
+Authorization: Bearer {{youssef}}
+
+### Semesters: current (Fall 2026, id 3)
+GET {{api}}/semesters/current
+Authorization: Bearer {{youssef}}
+
+### Semesters: get one (Spring 2027 - registration open)
+GET {{api}}/semesters/4
+Authorization: Bearer {{youssef}}
+
+### Semesters: create  [changes data]
+# @name newSemester
+POST {{api}}/semesters
+Authorization: Bearer {{registrar}}
+Content-Type: application/json
+
+{
+  "name": "Summer 2027",
+  "term": "Summer",
+  "year": 2027,
+  "startDate": "2027-07-01",
+  "endDate": "2027-08-25",
+  "registrationStart": "2027-06-15",
+  "registrationEnd": "2027-07-03",
+  "addDropDeadline": "2027-07-05",
+  "withdrawDeadline": "2027-08-05"
+}
+
+### Semesters: update  [changes data]
+PUT {{api}}/semesters/{{newSemester.response.body.$.id}}
+Authorization: Bearer {{registrar}}
+Content-Type: application/json
+
+{
+  "name": "Summer 2027",
+  "term": "Summer",
+  "year": 2027,
+  "startDate": "2027-07-01",
+  "endDate": "2027-08-28",
+  "registrationStart": "2027-06-15",
+  "registrationEnd": "2027-07-03",
+  "addDropDeadline": "2027-07-06",
+  "withdrawDeadline": "2027-08-08"
+}
+
+### Rooms: list
+GET {{api}}/rooms
+Authorization: Bearer {{registrar}}
+
+### Rooms: create  [changes data]
+# @name newRoom
+POST {{api}}/rooms
+Authorization: Bearer {{registrar}}
+Content-Type: application/json
+
+{ "name": "D301", "building": "Building D", "capacity": 80, "type": "Lecture" }
+
+### Rooms: update  [changes data]
+PUT {{api}}/rooms/{{newRoom.response.body.$.id}}
+Authorization: Bearer {{registrar}}
+Content-Type: application/json
+
+{ "name": "D301", "building": "Building D", "capacity": 90, "type": "Lecture" }
+
+### Sections: list (filters: semesterId, courseId, instructorId, search)
+GET {{api}}/sections?semesterId=4&page=1&pageSize=20
+Authorization: Bearer {{youssef}}
+
+### Sections: get one (meetings, seats)
+GET {{api}}/sections/13
+Authorization: Bearer {{youssef}}
+
+### Sections: create (Summer 2027, CSE371)  [changes data]
+# @name newSection
+POST {{api}}/sections
+Authorization: Bearer {{registrar}}
+Content-Type: application/json
+
+{ "courseId": {{newCourse.response.body.$.id}}, "semesterId": {{newSemester.response.body.$.id}}, "code": "01", "capacity": 40 }
+
+### Sections: update  [changes data]
+PUT {{api}}/sections/{{newSection.response.body.$.id}}
+Authorization: Bearer {{registrar}}
+Content-Type: application/json
+
+{ "code": "01", "capacity": 45 }
+
+### Sections: add a meeting (day: Sunday .. Saturday, times HH:mm)  [changes data]
+# @name newMeeting
+POST {{api}}/sections/{{newSection.response.body.$.id}}/meetings
+Authorization: Bearer {{registrar}}
+Content-Type: application/json
+
+{ "type": "Lecture", "day": "Sunday", "startTime": "10:00", "endTime": "12:00", "roomId": {{newRoom.response.body.$.id}}, "instructorId": 2 }
+
+### Sections: clash is rejected (room B201 is used by section 12 itself on Sunday 10-12) - 409
+POST {{api}}/sections/12/meetings
+Authorization: Bearer {{registrar}}
+Content-Type: application/json
+
+{ "type": "Tutorial", "day": "Sunday", "startTime": "11:00", "endTime": "12:00", "roomId": 3, "instructorId": 5 }
+
+### Sections: remove a meeting  [changes data]
+DELETE {{api}}/sections/{{newSection.response.body.$.id}}/meetings/{{newMeeting.response.body.$.id}}
+Authorization: Bearer {{registrar}}
+
+### Sections: roster (instructor of the section, head of department, or staff)
+GET {{api}}/sections/9/roster
+Authorization: Bearer {{drAhmed}}
+
+### Sections: waitlist
+GET {{api}}/sections/13/waitlist
+Authorization: Bearer {{registrar}}
+
+
+###############################################################################################
+# 4. STUDENTS AND INSTRUCTORS
+###############################################################################################
+
+### Students: list (filters: search, programId, advisorId, status, standing)
+GET {{api}}/students?programId=1&standing=FinalWarning&page=1&pageSize=20
+Authorization: Bearer {{registrar}}
+
+### Students: my own record (student)
+GET {{api}}/students/me
+Authorization: Bearer {{youssef}}
+
+### Students: get one (full details: national ID, birth date, phone)
+GET {{api}}/students/1
+Authorization: Bearer {{registrar}}
+
+### Students: another student's record - 403 for a student
+GET {{api}}/students/2
+Authorization: Bearer {{youssef}}
+
+### Students: create  [changes data]
+# @name newStudent
+POST {{api}}/students
+Authorization: Bearer {{registrar}}
+Content-Type: application/json
+
+{
+  "studentNumber": "20260001",
+  "fullName": "Omar Khaled",
+  "email": "omar.khaled@student.example.edu",
+  "nationalId": "30801011234573",
+  "dateOfBirth": "2008-01-01",
+  "phone": "+201000000007",
+  "programId": 1,
+  "advisorId": 3,
+  "admissionYear": 2026,
+  "status": "Active"
+}
+
+### Students: update  [changes data]
+PUT {{api}}/students/{{newStudent.response.body.$.id}}
+Authorization: Bearer {{registrar}}
+Content-Type: application/json
+
+{
+  "studentNumber": "20260001",
+  "fullName": "Omar Khaled Hassan",
+  "email": "omar.khaled@student.example.edu",
+  "nationalId": "30801011234573",
+  "dateOfBirth": "2008-01-01",
+  "phone": "+201000000008",
+  "programId": 1,
+  "advisorId": 3,
+  "admissionYear": 2026,
+  "status": "Active"
+}
+
+### Students: import from CSV - dry run (ProgramCode and AdvisorEmail are looked up)
+POST {{api}}/students/import?dryRun=true
+Authorization: Bearer {{registrar}}
+Content-Type: multipart/form-data; boundary=----chs
+
+------chs
+Content-Disposition: form-data; name="file"; filename="students.csv"
+Content-Type: text/csv
+
+StudentNumber,FullName,Email,NationalId,DateOfBirth,Phone,ProgramCode,AdvisorEmail,AdmissionYear,Status
+20260002,Laila Hany,laila.hany@student.example.edu,30803031234574,2008-03-03,,CS,mona.saleh@uni.example.edu,2026,Active
+20260003,Mostafa Adel,mostafa.adel@student.example.edu,,2008-05-05,+201000000009,MATH,karim.nabil@uni.example.edu,2026,Active
+------chs--
+
+### Students: import from CSV - for real  [changes data]
+POST {{api}}/students/import?dryRun=false
+Authorization: Bearer {{registrar}}
+Content-Type: multipart/form-data; boundary=----chs
+
+------chs
+Content-Disposition: form-data; name="file"; filename="students.csv"
+Content-Type: text/csv
+
+StudentNumber,FullName,Email,NationalId,DateOfBirth,Phone,ProgramCode,AdvisorEmail,AdmissionYear,Status
+20260002,Laila Hany,laila.hany@student.example.edu,30803031234574,2008-03-03,,CS,mona.saleh@uni.example.edu,2026,Active
+20260003,Mostafa Adel,mostafa.adel@student.example.edu,,2008-05-05,+201000000009,MATH,karim.nabil@uni.example.edu,2026,Active
+------chs--
+
+### Instructors: list (filters: departmentId, search)
+GET {{api}}/instructors?departmentId=1&page=1&pageSize=20
+Authorization: Bearer {{youssef}}
+
+### Instructors: get one
+GET {{api}}/instructors/2
+Authorization: Bearer {{youssef}}
+
+### Instructors: create  [changes data]
+# @name newInstructor
+POST {{api}}/instructors
+Authorization: Bearer {{registrar}}
+Content-Type: application/json
+
+{ "fullName": "Dr. Rana Fouad", "email": "rana.fouad@uni.example.edu", "rank": "AssistantProfessor", "departmentId": 1 }
+
+### Instructors: update  [changes data]
+PUT {{api}}/instructors/{{newInstructor.response.body.$.id}}
+Authorization: Bearer {{registrar}}
+Content-Type: application/json
+
+{ "fullName": "Dr. Rana Fouad", "email": "rana.fouad@uni.example.edu", "rank": "AssociateProfessor", "departmentId": 1 }
+
+### Instructors: weekly timetable (Fall 2026)
+GET {{api}}/instructors/2/timetable/3
+Authorization: Bearer {{drMona}}
+
+### Instructors: advisees
+GET {{api}}/instructors/2/advisees?page=1&pageSize=20
+Authorization: Bearer {{drMona}}
+
+
+###############################################################################################
+# 5. REGISTRATION - Spring 2027 (semester 4) is open
+###############################################################################################
+
+### Registration status of a student for a semester (hours, limit, holds, deadlines)
+GET {{api}}/students/5/registration/4
+Authorization: Bearer {{hana}}
+
+### Sections a student can take, with the reason when one is not allowed
+GET {{api}}/students/5/available-sections/4
+Authorization: Bearer {{hana}}
+
+### Enroll Hana in MTH101 (section 18). She has an advisor, so it waits for approval (PendingApproval)  [changes data]
+# @name hanaEnroll
+POST {{api}}/students/5/enrollments
+Authorization: Bearer {{hana}}
+Content-Type: application/json
+
+{ "sectionId": 18, "isRetake": false }
+
+### Enroll Hana in MTH102 (section 14) - 400, prerequisite MTH101 not passed
+POST {{api}}/students/5/enrollments
+Authorization: Bearer {{hana}}
+Content-Type: application/json
+
+{ "sectionId": 14 }
+
+### Section 13 (HUM101) is full - 409; join the waitlist instead
+POST {{api}}/students/4/enrollments
+Authorization: Bearer {{salma}}
+Content-Type: application/json
+
+{ "sectionId": 13 }
+
+### Waitlist: Salma joins section 13 (behind Mariam, who has a financial hold)  [changes data]
+# @name salmaWaitlist
+POST {{api}}/students/4/waitlist/13
+Authorization: Bearer {{salma}}
+
+### Waitlist: my entries
+GET {{api}}/students/4/waitlist
+Authorization: Bearer {{salma}}
+
+### Drop: Hana drops HUM101 (enrollment 29). The seat goes to the waitlist: Mariam is skipped (hold), Salma gets it  [changes data]
+DELETE {{api}}/students/5/enrollments/29
+Authorization: Bearer {{hana}}
+
+### Check: Salma is now enrolled in section 13
+GET {{api}}/students/4/enrollments?semesterId=4
+Authorization: Bearer {{salma}}
+
+### Waitlist: leave a waitlist. Entry 1 is Mariam's; if the drop above already marked it Skipped, expect 400  [changes data]
+DELETE {{api}}/students/6/waitlist/entries/1
+Authorization: Bearer {{registrar}}
+
+### Enrollments of a student (optionally one semester, paged)
+GET {{api}}/students/1/enrollments?page=1&pageSize=50
+Authorization: Bearer {{youssef}}
+
+### Timetable of a student (Fall 2026)
+GET {{api}}/students/1/timetable/3
+Authorization: Bearer {{youssef}}
+
+### Advisor: registrations waiting for my approval (eng.omar sees Ahmed Samir's enrollment 30)
+GET {{api}}/enrollments/pending-approval?page=1&pageSize=20
+Authorization: Bearer {{engOmar}}
+
+### Advisor: approve enrollment 30  [changes data]
+POST {{api}}/enrollments/30/decision
+Authorization: Bearer {{engOmar}}
+Content-Type: application/json
+
+{ "approve": true, "comment": "Approved. Good progress in MTH101." }
+
+### Advisor: reject Hana's new request (dr.mona is her advisor) - frees the seat  [changes data]
+POST {{api}}/enrollments/{{hanaEnroll.response.body.$.id}}/decision
+Authorization: Bearer {{drMona}}
+Content-Type: application/json
+
+{ "approve": false, "comment": "Please take MTH101 in the summer instead." }
+
+
+###############################################################################################
+# 6. HOLDS AND THE FINANCE INTEGRATION
+###############################################################################################
+
+### Holds of a student (activeOnly=true hides released holds)
+GET {{api}}/students/6/holds?activeOnly=false
+Authorization: Bearer {{registrar}}
+
+### Place a hold  [changes data]
+# @name newHold
+POST {{api}}/students/3/holds
+Authorization: Bearer {{registrar}}
+Content-Type: application/json
+
+{ "type": "Library", "reason": "Two overdue library books.", "blocksRegistration": false }
+
+### Release a hold  [changes data]
+DELETE {{api}}/students/3/holds/{{newHold.response.body.$.id}}
+Authorization: Bearer {{registrar}}
+
+### Finance system: Mariam paid - release her financial hold (with the API key)  [changes data]
+POST {{api}}/integrations/finance/holds
+X-Api-Key: {{financeApiKey}}
+Content-Type: application/json
+
+{ "studentNumber": "20220001", "blocked": false }
+
+### Finance system: block a student for unpaid fees (staff token instead of the key)  [changes data]
+POST {{api}}/integrations/finance/holds
+Authorization: Bearer {{registrar}}
+Content-Type: application/json
+
+{ "studentNumber": "20240001", "blocked": true, "reason": "Unpaid Spring 2027 tuition." }
+
+
+###############################################################################################
+# 7. ATTENDANCE AND GRADES - Fall 2026 (semester 3)
+###############################################################################################
+
+### Attendance of section 9 (absences per student per week)
+GET {{api}}/sections/9/attendance
+Authorization: Bearer {{drAhmed}}
+
+### Record week 4: Nour (enrollment 21) is absent again - 4 of 14 weeks bars her from the final  [changes data]
+PUT {{api}}/sections/9/attendance
+Authorization: Bearer {{drAhmed}}
+Content-Type: application/json
+
+{ "week": 4, "absentEnrollmentIds": [21] }
+
+### Grades of section 8 (Draft)
+GET {{api}}/sections/8/grades
+Authorization: Bearer {{drMona}}
+
+### Save grades (midterm /10, coursework /20, pre-final /10, final /60)  [changes data]
+PUT {{api}}/sections/8/grades
+Authorization: Bearer {{drMona}}
+Content-Type: application/json
+
+{
+  "grades": [
+    { "enrollmentId": 18, "midterm": 8, "coursework": 17, "preFinal": 8, "final": 55 },
+    { "enrollmentId": 19, "midterm": 7, "coursework": 14, "preFinal": 7, "final": 36 }
+  ]
+}
+
+### Submit section 8 to the head of department  [changes data]
+POST {{api}}/sections/8/grades/submit
+Authorization: Bearer {{drMona}}
+
+### Head of CSE returns them for a fix  [changes data]
+POST {{api}}/sections/8/grades/return
+Authorization: Bearer {{drAhmed}}
+Content-Type: application/json
+
+{ "comment": "Please double-check the coursework mark of enrollment 19." }
+
+### Instructor fixes and submits again  [changes data]
+PUT {{api}}/sections/8/grades
+Authorization: Bearer {{drMona}}
+Content-Type: application/json
+
+{
+  "grades": [
+    { "enrollmentId": 19, "midterm": 7, "coursework": 15, "preFinal": 7, "final": 36 }
+  ]
+}
+
+###
+POST {{api}}/sections/8/grades/submit
+Authorization: Bearer {{drMona}}
+
+### Head of CSE approves section 8  [changes data]
+POST {{api}}/sections/8/grades/approve
+Authorization: Bearer {{drAhmed}}
+
+### Head of Mathematics approves section 10 (submitted in the sample data)  [changes data]
+POST {{api}}/sections/10/grades/approve
+Authorization: Bearer {{drLaila}}
+
+### Registrar publishes section 11 (approved in the sample data): enrollments become Completed, GPAs update  [changes data]
+POST {{api}}/sections/11/grades/publish
+Authorization: Bearer {{registrar}}
+
+### Registrar publishes section 8  [changes data]
+POST {{api}}/sections/8/grades/publish
+Authorization: Bearer {{registrar}}
+
+### Grade correction after publishing (needs a reason, written to the audit log)  [changes data]
+PUT {{api}}/enrollments/11/grade-correction
+Authorization: Bearer {{registrar}}
+Content-Type: application/json
+
+{
+  "midterm": 6,
+  "coursework": 12,
+  "preFinal": 5,
+  "final": 34,
+  "reason": "Committee re-marked question 4 of the final exam."
+}
+
+
+###############################################################################################
+# 8. RECORDS AND DOCUMENTS
+###############################################################################################
+
+### Transcript (JSON)
+GET {{api}}/students/1/transcript
+Authorization: Bearer {{youssef}}
+
+### Transcript (PDF) - save the response to open it
+GET {{api}}/students/1/transcript.pdf
+Authorization: Bearer {{youssef}}
+
+### Enrollment certificate for Fall 2026 (PDF)
+GET {{api}}/students/1/enrollment-certificate/3
+Authorization: Bearer {{youssef}}
+
+### Degree audit against the study plan
+GET {{api}}/students/1/degree-audit
+Authorization: Bearer {{youssef}}
+
+
+###############################################################################################
+# 9. NOTIFICATIONS, AUDIT, CHATBOT, LOGS, HEALTH
+###############################################################################################
+
+### My notifications (unread only)
+# @name myNotifications
+GET {{api}}/notifications?unreadOnly=true
+Authorization: Bearer {{youssef}}
+
+### Mark the first one read  [changes data]
+POST {{api}}/notifications/{{myNotifications.response.body.$[0].id}}/read
+Authorization: Bearer {{youssef}}
+
+### Audit trail (filter by entity and key)
+GET {{api}}/audit?entity=Enrollment&key=11&page=1&pageSize=20
+Authorization: Bearer {{registrar}}
+
+### Chatbot - 503 unless an OpenAI key is configured
+POST {{api}}/chatbot
+Authorization: Bearer {{youssef}}
+Content-Type: application/json
+
+{ "message": "How many credit hours can I register with a GPA of 3.65?" }
+
+### Request log for Power BI (OData) - admin token
+GET {{baseUrl}}/odata/Logs?$filter=ElapsedMilliseconds gt 30&$orderby=TimeStamp desc&$top=10
+Authorization: Bearer {{admin}}
+
+### Request log for Power BI (OData) - API key
+GET {{baseUrl}}/odata/Logs?$top=5
+X-Api-Key: {{logsApiKey}}
+
+### Health: liveness (no auth)
+GET {{baseUrl}}/health/live
+
+### Health: readiness - checks the database (no auth)
+GET {{baseUrl}}/health/ready
+
+
+###############################################################################################
+# 10. CLEAN-UP - deletes what the requests above created  [changes data]
+#     (a record still in use is refused with 409, e.g. a course that has sections)
+###############################################################################################
+
+### Delete the new section
+DELETE {{api}}/sections/{{newSection.response.body.$.id}}
+Authorization: Bearer {{registrar}}
+
+### Delete the new room
+DELETE {{api}}/rooms/{{newRoom.response.body.$.id}}
+Authorization: Bearer {{registrar}}
+
+### Delete the new course
+DELETE {{api}}/courses/{{newCourse.response.body.$.id}}
+Authorization: Bearer {{registrar}}
+
+### Delete the new program
+DELETE {{api}}/programs/{{newProgram.response.body.$.id}}
+Authorization: Bearer {{registrar}}
+
+### Delete the new department
+DELETE {{api}}/departments/{{newDepartment.response.body.$.id}}
+Authorization: Bearer {{registrar}}
+
+### Delete the new faculty
+DELETE {{api}}/faculties/{{newFaculty.response.body.$.id}}
+Authorization: Bearer {{registrar}}
+
+### Delete the new instructor
+DELETE {{api}}/instructors/{{newInstructor.response.body.$.id}}
+Authorization: Bearer {{registrar}}
+
+### Delete the new student (allowed: no enrollments)
+DELETE {{api}}/students/{{newStudent.response.body.$.id}}
+Authorization: Bearer {{registrar}}
+
+### Delete a student with academic history - refused (409)
+DELETE {{api}}/students/1
+Authorization: Bearer {{registrar}}
