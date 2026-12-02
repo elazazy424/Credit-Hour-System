@@ -2,6 +2,7 @@ using CHS.BLL.Common;
 using CHS.BLL.Dtos;
 using CHS.DAL;
 using CHS.DAL.Entities;
+using System.Linq.Expressions;
 using Microsoft.EntityFrameworkCore;
 
 namespace CHS.BLL.Services
@@ -93,16 +94,17 @@ namespace CHS.BLL.Services
         #endregion
 
         #region Departments
-        private IQueryable<DepartmentDto> DepartmentQuery() =>
-            db.Departments.AsNoTracking().Select(d => new DepartmentDto(d.Id, d.Code, d.Name, d.FacultyId, d.Faculty!.Name,
+        // Filter and sort on the entity, then project: EF Core can't translate filters on a record built by its constructor.
+        private IQueryable<DepartmentDto> DepartmentQuery(Expression<Func<Department, bool>> filter) =>
+            db.Departments.AsNoTracking().Where(filter).OrderBy(d => d.Name).Select(d => new DepartmentDto(d.Id, d.Code, d.Name, d.FacultyId, d.Faculty!.Name,
                 d.HeadInstructorId, d.HeadInstructor != null ? d.HeadInstructor.FullName : null));
 
         public async Task<IReadOnlyList<DepartmentDto>> GetDepartmentsAsync(int? facultyId, CancellationToken ct = default) =>
-            await DepartmentQuery().Where(d => facultyId == null || d.FacultyId == facultyId).OrderBy(d => d.Name).ToListAsync(ct);
+            await DepartmentQuery(d => facultyId == null || d.FacultyId == facultyId).ToListAsync(ct);
 
         public async Task<Result<DepartmentDto>> GetDepartmentAsync(int id, CancellationToken ct = default)
         {
-            var dto = await DepartmentQuery().FirstOrDefaultAsync(d => d.Id == id, ct);
+            var dto = await DepartmentQuery(d => d.Id == id).FirstOrDefaultAsync(ct);
             return dto == null ? Result<DepartmentDto>.NotFound("Department not found.") : Result<DepartmentDto>.Ok(dto);
         }
 
@@ -115,7 +117,7 @@ namespace CHS.BLL.Services
 
             db.Departments.Add(department);
             await db.SaveChangesAsync(ct);
-            var dto = await DepartmentQuery().FirstAsync(d => d.Id == department.Id, ct);
+            var dto = await DepartmentQuery(d => d.Id == department.Id).FirstAsync(ct);
             return Result<DepartmentDto>.Created(dto);
         }
 
@@ -130,7 +132,7 @@ namespace CHS.BLL.Services
                 return check;
 
             await db.SaveChangesAsync(ct);
-            return Result<DepartmentDto>.Ok(await DepartmentQuery().FirstAsync(d => d.Id == id, ct));
+            return Result<DepartmentDto>.Ok(await DepartmentQuery(d => d.Id == id).FirstAsync(ct));
         }
 
         private async Task<Result?> ApplyDepartmentAsync(Department department, DepartmentRequest request, int? id, CancellationToken ct)
@@ -167,16 +169,16 @@ namespace CHS.BLL.Services
         #endregion
 
         #region Programs
-        private IQueryable<ProgramDto> ProgramQuery() =>
-            db.Programs.AsNoTracking().Select(p => new ProgramDto(p.Id, p.Code, p.Name, p.DepartmentId, p.Department!.Name,
+        private IQueryable<ProgramDto> ProgramQuery(Expression<Func<AcademicProgram, bool>> filter) =>
+            db.Programs.AsNoTracking().Where(filter).OrderBy(p => p.Name).Select(p => new ProgramDto(p.Id, p.Code, p.Name, p.DepartmentId, p.Department!.Name,
                 p.RequiredCreditHours, p.RequiredElectiveHours, p.MinimumGraduationGpa));
 
         public async Task<IReadOnlyList<ProgramDto>> GetProgramsAsync(int? departmentId, CancellationToken ct = default) =>
-            await ProgramQuery().Where(p => departmentId == null || p.DepartmentId == departmentId).OrderBy(p => p.Name).ToListAsync(ct);
+            await ProgramQuery(p => departmentId == null || p.DepartmentId == departmentId).ToListAsync(ct);
 
         public async Task<Result<ProgramDto>> GetProgramAsync(int id, CancellationToken ct = default)
         {
-            var dto = await ProgramQuery().FirstOrDefaultAsync(p => p.Id == id, ct);
+            var dto = await ProgramQuery(p => p.Id == id).FirstOrDefaultAsync(ct);
             return dto == null ? Result<ProgramDto>.NotFound("Program not found.") : Result<ProgramDto>.Ok(dto);
         }
 
@@ -189,7 +191,7 @@ namespace CHS.BLL.Services
 
             db.Programs.Add(program);
             await db.SaveChangesAsync(ct);
-            return Result<ProgramDto>.Created(await ProgramQuery().FirstAsync(p => p.Id == program.Id, ct));
+            return Result<ProgramDto>.Created(await ProgramQuery(p => p.Id == program.Id).FirstAsync(ct));
         }
 
         public async Task<Result<ProgramDto>> UpdateProgramAsync(int id, ProgramRequest request, CancellationToken ct = default)
@@ -203,7 +205,7 @@ namespace CHS.BLL.Services
                 return check;
 
             await db.SaveChangesAsync(ct);
-            return Result<ProgramDto>.Ok(await ProgramQuery().FirstAsync(p => p.Id == id, ct));
+            return Result<ProgramDto>.Ok(await ProgramQuery(p => p.Id == id).FirstAsync(ct));
         }
 
         private async Task<Result?> ApplyProgramAsync(AcademicProgram program, ProgramRequest request, int? id, CancellationToken ct)
