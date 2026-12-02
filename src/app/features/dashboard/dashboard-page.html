@@ -1,0 +1,84 @@
+<div class="page-header">
+  <h1 class="page-title">{{ 'dashboard.title' | t }}</h1>
+  @if (semesters.selected(); as semester) {
+    <span class="chip" [class.good]="semesters.isRegistrationOpen(semester)">
+      {{ semester.name }} ·
+      {{ (semesters.isRegistrationOpen(semester) ? 'dashboard.registrationOpen' : 'dashboard.registrationClosed') | t }}
+    </span>
+  }
+  <span class="spacer"></span>
+  <button mat-icon-button (click)="refresh()" [attr.aria-label]="'common.refresh' | t"><mat-icon>refresh</mat-icon></button>
+</div>
+
+<div class="progress">
+  @if (loading()) {
+    <mat-progress-bar mode="indeterminate" />
+  }
+</div>
+
+@if (data().failed) {
+  <p class="notice" role="alert"><mat-icon>error_outline</mat-icon>{{ 'dashboard.partialFailure' | t }}</p>
+}
+
+<section class="metrics" [attr.aria-label]="'dashboard.summary' | t">
+  <div class="metric">
+    <span class="label">{{ 'dashboard.metrics.toPublish' | t }}</span>
+    <span class="value">{{ metrics().toPublish }}</span>
+  </div>
+  <div class="metric">
+    <span class="label">{{ 'dashboard.metrics.toApprove' | t }}</span>
+    <span class="value">{{ metrics().toApprove }}</span>
+  </div>
+  <div class="metric">
+    <span class="label">{{ 'dashboard.metrics.approvals' | t }}</span>
+    <span class="value">{{ metrics().approvals }}</span>
+  </div>
+  <div class="metric">
+    <span class="label">{{ 'dashboard.metrics.fillRate' | t }}</span>
+    <span class="value ltr">{{ metrics().fillRate === null ? '—' : metrics().fillRate + '%' }}</span>
+  </div>
+  <a class="metric link" routerLink="/students" [queryParams]="{ standing: 'FinalWarning' }">
+    <span class="label">{{ 'dashboard.metrics.atRisk' | t }}</span>
+    <span class="value">{{ metrics().atRisk }}</span>
+  </a>
+</section>
+
+<h2 class="section-title">{{ 'dashboard.inbox' | t }}</h2>
+<div class="table-card">
+  @for (task of tasks(); track task.kind + (task.section?.id ?? task.enrollment?.id)) {
+    <div class="task">
+      <span class="chip" [class.warn]="task.kind === 'publish'" [class.info]="task.kind === 'advisorApproval' || task.kind === 'headApproval'"
+            [class.bad]="task.kind === 'full'">{{ 'dashboard.kind.' + task.kind | t }}</span>
+      <div class="text">
+        <div class="title">{{ task.title }}</div>
+        <div class="detail">
+          {{ task.detail }}
+          @if (task.enrollment) {
+            · <span class="ltr">{{ task.enrollment.studentNumber }}</span>
+            · {{ i18n.date(task.enrollment.requestedAt) }}
+          }
+        </div>
+      </div>
+      @switch (task.kind) {
+        @case ('publish') {
+          <button mat-flat-button (click)="publish(task.section!)" [disabled]="publishing() === task.section!.id">
+            {{ 'dashboard.publish' | t }}
+          </button>
+        }
+        @case ('advisorApproval') {
+          <a mat-button routerLink="/students" [queryParams]="{ edit: task.enrollment!.studentId }">{{ 'dashboard.openStudent' | t }}</a>
+        }
+        @default {
+          <a mat-button routerLink="/sections">{{ 'dashboard.openSection' | t }}</a>
+        }
+      }
+    </div>
+  } @empty {
+    @if (!loading()) {
+      <div class="table-empty">
+        <mat-icon>task_alt</mat-icon>
+        <p>{{ 'dashboard.allClear' | t }}</p>
+      </div>
+    }
+  }
+</div>

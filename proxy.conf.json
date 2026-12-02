@@ -1,0 +1,17 @@
+{
+  "/api": {
+    "target": "https://localhost:44319",
+    "secure": false,
+    "changeOrigin": true
+  },
+  "/odata": {
+    "target": "https://localhost:44319",
+    "secure": false,
+    "changeOrigin": true
+  },
+  "/health": {
+    "target": "https://localhost:44319",
+    "secure": false,
+    "changeOrigin": true
+  }
+}

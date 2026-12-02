@@ -1,0 +1,190 @@
+<mat-drawer-container class="page-drawer-container" autosize>
+  <mat-drawer-content>
+    <div class="page-header">
+      <h1 class="page-title">{{ 'nav.students' | t }}</h1>
+      <span class="spacer"></span>
+      <button mat-flat-button (click)="openNew()"><mat-icon>person_add</mat-icon>{{ 'students.new' | t }}</button>
+    </div>
+
+    <div class="filters">
+      <mat-form-field class="search">
+        <mat-label>{{ 'common.search' | t }}</mat-label>
+        <mat-icon matPrefix>search</mat-icon>
+        <input matInput #search [value]="filter().search" (input)="setFilter({ search: search.value })"
+               [placeholder]="'students.searchHint' | t" />
+      </mat-form-field>
+      <mat-form-field>
+        <mat-label>{{ 'students.program' | t }}</mat-label>
+        <mat-select [value]="filter().programId" (valueChange)="setFilter({ programId: $event })">
+          <mat-option [value]="null">{{ 'common.all' | t }}</mat-option>
+          @for (p of programs(); track p.id) {
+            <mat-option [value]="p.id">{{ p.name }}</mat-option>
+          }
+        </mat-select>
+      </mat-form-field>
+      <mat-form-field>
+        <mat-label>{{ 'students.standing' | t }}</mat-label>
+        <mat-select [value]="filter().standing" (valueChange)="setFilter({ standing: $event })">
+          <mat-option [value]="null">{{ 'common.all' | t }}</mat-option>
+          @for (s of standings; track s) {
+            <mat-option [value]="s">{{ 'standing.' + s | t }}</mat-option>
+          }
+        </mat-select>
+      </mat-form-field>
+      <mat-form-field>
+        <mat-label>{{ 'common.status' | t }}</mat-label>
+        <mat-select [value]="filter().status" (valueChange)="setFilter({ status: $event })">
+          <mat-option [value]="null">{{ 'common.all' | t }}</mat-option>
+          @for (s of statuses; track s) {
+            <mat-option [value]="s">{{ 'studentStatus.' + s | t }}</mat-option>
+          }
+        </mat-select>
+      </mat-form-field>
+    </div>
+
+    <div class="table-card">
+      @if (list.loading()) {
+        <mat-progress-bar mode="indeterminate" />
+      }
+      <table mat-table [dataSource]="list.items()">
+        <ng-container matColumnDef="studentNumber">
+          <th mat-header-cell *matHeaderCellDef>{{ 'students.number' | t }}</th>
+          <td mat-cell *matCellDef="let s"><span class="ltr">{{ s.studentNumber }}</span></td>
+        </ng-container>
+        <ng-container matColumnDef="fullName">
+          <th mat-header-cell *matHeaderCellDef>{{ 'students.name' | t }}</th>
+          <td mat-cell *matCellDef="let s">{{ s.fullName }}</td>
+        </ng-container>
+        <ng-container matColumnDef="program">
+          <th mat-header-cell *matHeaderCellDef>{{ 'students.program' | t }}</th>
+          <td mat-cell *matCellDef="let s">{{ s.programName }}</td>
+        </ng-container>
+        <ng-container matColumnDef="advisor">
+          <th mat-header-cell *matHeaderCellDef>{{ 'students.advisor' | t }}</th>
+          <td mat-cell *matCellDef="let s">{{ s.advisorName ?? '—' }}</td>
+        </ng-container>
+        <ng-container matColumnDef="gpa">
+          <th mat-header-cell *matHeaderCellDef>{{ 'students.gpa' | t }}</th>
+          <td mat-cell *matCellDef="let s"><span class="ltr">{{ i18n.number(s.cumulativeGpa) }}</span></td>
+        </ng-container>
+        <ng-container matColumnDef="hours">
+          <th mat-header-cell *matHeaderCellDef>{{ 'students.hours' | t }}</th>
+          <td mat-cell *matCellDef="let s">{{ s.earnedCreditHours }}</td>
+        </ng-container>
+        <ng-container matColumnDef="standing">
+          <th mat-header-cell *matHeaderCellDef>{{ 'students.standing' | t }}</th>
+          <td mat-cell *matCellDef="let s"><span class="chip" [class]="'chip ' + standingClass(s.standing)">{{ 'standing.' + s.standing | t }}</span></td>
+        </ng-container>
+        <ng-container matColumnDef="status">
+          <th mat-header-cell *matHeaderCellDef>{{ 'common.status' | t }}</th>
+          <td mat-cell *matCellDef="let s">{{ 'studentStatus.' + s.status | t }}</td>
+        </ng-container>
+
+        <tr mat-header-row *matHeaderRowDef="columns"></tr>
+        <tr mat-row *matRowDef="let row; columns: columns" [class.selected]="editing()?.summary?.id === row.id"
+            (click)="openById(row.id)" (keydown.enter)="openById(row.id)" tabindex="0"></tr>
+        <tr class="mat-row" *matNoDataRow>
+          <td class="table-empty" [attr.colspan]="columns.length">
+            {{ (list.failed() ? 'common.loadFailed' : list.loading() ? 'common.loading' : 'students.empty') | t }}
+          </td>
+        </tr>
+      </table>
+      <mat-paginator [length]="list.total()" [pageIndex]="filter().page - 1" [pageSize]="filter().pageSize"
+                     [pageSizeOptions]="[10, 20, 50, 100]" (page)="onPage($event)" />
+    </div>
+  </mat-drawer-content>
+
+  <mat-drawer class="edit-drawer" position="end" mode="over" [opened]="panelOpen()" (closedStart)="close()">
+    @if (panelOpen()) {
+      <h2>{{ editing()?.summary?.fullName ?? ('students.new' | t) }}</h2>
+
+      @if (editing(); as d) {
+        <div class="facts">
+          <div><span>{{ 'students.gpa' | t }}</span><strong class="ltr">{{ i18n.number(d.summary.cumulativeGpa) }}</strong></div>
+          <div><span>{{ 'students.hours' | t }}</span><strong>{{ d.summary.earnedCreditHours }}</strong></div>
+          <div><span>{{ 'students.standing' | t }}</span><strong>{{ 'standing.' + d.summary.standing | t }}</strong></div>
+        </div>
+        @if (d.hasActiveHolds) {
+          <p class="chip bad hold"><mat-icon inline>block</mat-icon> {{ 'students.hasHolds' | t }}</p>
+        }
+      }
+
+      <form [formGroup]="form" (ngSubmit)="save()">
+        <div class="row">
+          <mat-form-field>
+            <mat-label>{{ 'students.number' | t }}</mat-label>
+            <input matInput formControlName="studentNumber" class="ltr" placeholder="20260001" />
+            @if (form.controls.studentNumber.invalid) { <mat-error>{{ 'validation.required' | t }}</mat-error> }
+          </mat-form-field>
+          <mat-form-field>
+            <mat-label>{{ 'students.admissionYear' | t }}</mat-label>
+            <input matInput type="number" formControlName="admissionYear" />
+          </mat-form-field>
+        </div>
+        <mat-form-field>
+          <mat-label>{{ 'students.name' | t }}</mat-label>
+          <input matInput formControlName="fullName" />
+          @if (form.controls.fullName.invalid) { <mat-error>{{ 'validation.required' | t }}</mat-error> }
+        </mat-form-field>
+        <mat-form-field>
+          <mat-label>{{ 'students.email' | t }}</mat-label>
+          <input matInput type="email" formControlName="email" class="ltr" placeholder="name@student.example.edu" />
+          @if (form.controls.email.invalid) { <mat-error>{{ 'validation.email' | t }}</mat-error> }
+        </mat-form-field>
+        <div class="row">
+          <mat-form-field>
+            <mat-label>{{ 'students.nationalId' | t }}</mat-label>
+            <input matInput formControlName="nationalId" class="ltr" />
+          </mat-form-field>
+          <mat-form-field>
+            <mat-label>{{ 'students.dateOfBirth' | t }}</mat-label>
+            <input matInput type="date" formControlName="dateOfBirth" />
+          </mat-form-field>
+        </div>
+        <mat-form-field>
+          <mat-label>{{ 'students.phone' | t }}</mat-label>
+          <input matInput type="tel" formControlName="phone" class="ltr" placeholder="+201000000000" />
+        </mat-form-field>
+        <mat-form-field>
+          <mat-label>{{ 'students.program' | t }}</mat-label>
+          <mat-select formControlName="programId">
+            @for (p of programs(); track p.id) {
+              <mat-option [value]="p.id">{{ p.name }}</mat-option>
+            }
+          </mat-select>
+          @if (form.controls.programId.invalid) { <mat-error>{{ 'validation.required' | t }}</mat-error> }
+        </mat-form-field>
+        <div class="row">
+          <mat-form-field>
+            <mat-label>{{ 'students.advisor' | t }}</mat-label>
+            <mat-select formControlName="advisorId">
+              <mat-option [value]="null">{{ 'students.noAdvisor' | t }}</mat-option>
+              @for (a of advisors(); track a.id) {
+                <mat-option [value]="a.id">{{ a.fullName }}</mat-option>
+              }
+            </mat-select>
+          </mat-form-field>
+          <mat-form-field>
+            <mat-label>{{ 'common.status' | t }}</mat-label>
+            <mat-select formControlName="status">
+              @for (s of statuses; track s) {
+                <mat-option [value]="s">{{ 'studentStatus.' + s | t }}</mat-option>
+              }
+            </mat-select>
+          </mat-form-field>
+        </div>
+
+        <div class="drawer-actions">
+          @if (editing()) {
+            <button mat-button type="button" class="delete" (click)="remove()" [disabled]="saving()">
+              <mat-icon>delete</mat-icon>{{ 'common.delete' | t }}
+            </button>
+          }
+          <span class="spacer"></span>
+          <button mat-button type="button" (click)="close()">{{ 'common.close' | t }}</button>
+          <button mat-flat-button type="submit" [disabled]="saving()">{{ 'common.save' | t }}</button>
+        </div>
+      </form>
+    }
+  </mat-drawer>
+</mat-drawer-container>
