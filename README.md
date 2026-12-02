@@ -51,6 +51,7 @@ and degree audits. Built with ASP.NET Core 10, EF Core 10 and SQL Server.
 | `CHS.BLL` | Business services, academic policies (grading, hour limits, standing, attendance), DTOs |
 | `Credit Hours System.Api` | Controllers (`Controllers/V1`), authorization, middleware, background workers, startup |
 | `CHS.Tests` | Policy, service, API (in-memory) and SQL Server (Testcontainers) tests |
+| `admin-web` | Angular admin portal for registrar and admin staff, English and Arabic ([admin-web/README.md](admin-web/README.md)) |
 
 ## Run locally
 
