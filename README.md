@@ -57,9 +57,9 @@ The web portals are Angular apps on their own branches of this repository:
 
 | Branch | Portal |
 |---|---|
-| `frontend` | Admin portal for registrar and admin staff |
-| `student` | Student portal: registration, timetable, transcript, degree audit |
-| `instructor` | Instructors and teaching assistants: attendance, marks, advising, department-head grade approvals |
+| `admin-dashboard-frontend` | Admin portal for registrar and admin staff |
+| `student-frontend` | Student portal: registration, timetable, transcript, degree audit |
+| `instructor-frontend` | Instructors and teaching assistants: attendance, marks, advising, department-head grade approvals |
 
 ## Run locally
 
