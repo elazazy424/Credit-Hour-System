@@ -1,7 +1,9 @@
 # Credit Hours System — admin portal
 
-The web portal for registrar and admin staff, built with Angular 21 and Angular Material. It talks to the API in
-`Credit Hours System.Api` and works in English and Arabic (right-to-left).
+The web portal for registrar and admin staff, built with Angular 21 and Angular Material. It talks to the Credit
+Hours System API and works in English and Arabic (right-to-left).
+
+This branch (`frontend`) holds only the portal. The API (.NET) is on the `main` branch of the same repository.
 
 ## What's in it
 
@@ -29,16 +31,23 @@ Every list opens a side panel to create or edit. Pages link to each other, e.g. 
 
 ## Run it
 
-Requirements: Node.js 22.12 or newer and the API running on `https://localhost:44319` (its `http` launch profile).
+Requirements: Node.js 22.12 or newer, and the API from the `main` branch running on `https://localhost:44319`
+(its `http` launch profile). Keep the two branches in separate folders, for example:
 
 ```powershell
-cd admin-web
+git clone -b main https://github.com/elazazy424/Credit-Hour-System.git CHS-api
+git clone -b frontend https://github.com/elazazy424/Credit-Hour-System.git CHS-admin
+```
+
+Then, in the `CHS-admin` folder:
+
+```powershell
 npm install
 npm start
 ```
 
 Open http://localhost:4200 and sign in with a staff account, e.g. `registrar` / `Test@12345` from
-`samples/sample-data.sql`.
+`samples/sample-data.sql` on the `main` branch.
 
 In development, `proxy.conf.json` forwards `/api`, `/odata` and `/health` to the API, so no CORS setup is needed.
 
