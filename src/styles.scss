@@ -1,0 +1,75 @@
+@use '@angular/material' as mat;
+
+html {
+  color-scheme: light;
+  @include mat.theme((
+    color: (
+      primary: mat.$azure-palette,
+      tertiary: mat.$blue-palette,
+    ),
+    typography: (
+      plain-family: (Roboto, 'Noto Sans Arabic', sans-serif),
+      brand-family: (Roboto, 'Noto Sans Arabic', sans-serif),
+    ),
+    density: -1,
+  ));
+}
+
+// Arabic reads better with the Arabic font first.
+html[lang='ar'] {
+  @include mat.theme((
+    typography: (
+      plain-family: ('Noto Sans Arabic', Roboto, sans-serif),
+      brand-family: ('Noto Sans Arabic', Roboto, sans-serif),
+    ),
+  ));
+}
+
+html, body { height: 100%; }
+body {
+  margin: 0;
+  font: var(--mat-sys-body-medium);
+  background: var(--mat-sys-surface);
+  color: var(--mat-sys-on-surface);
+}
+
+// Shared page building blocks (mobile first)
+.page-header { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 16px; }
+.page-header .spacer { flex: 1; }
+.page-title { font: var(--mat-sys-headline-small); margin: 0 0 16px; }
+.page-header .page-title { margin: 0; }
+.section-title { font: var(--mat-sys-title-medium); margin: 24px 0 8px; }
+.muted { color: var(--mat-sys-on-surface-variant); }
+
+.card { background: var(--mat-sys-surface); border: 1px solid var(--mat-sys-outline-variant); border-radius: 16px;
+        padding: 16px; margin-bottom: 12px; }
+.card h2 { font: var(--mat-sys-title-medium); margin: 0; }
+.card p { margin: 8px 0; }
+.card-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin-bottom: 4px; }
+.card-actions { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; margin-top: 8px; }
+
+.stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 16px; }
+.stat { background: var(--mat-sys-surface-container); border-radius: 16px; padding: 12px; min-width: 0; }
+.stat span { display: block; font: var(--mat-sys-label-medium); color: var(--mat-sys-on-surface-variant); margin-bottom: 4px; }
+.stat strong { font: var(--mat-sys-headline-small); }
+
+.alert { display: flex; gap: 12px; align-items: flex-start; border-radius: 12px; padding: 12px 16px; margin: 8px 0 12px; }
+.alert.bad { background: var(--mat-sys-error-container); color: var(--mat-sys-on-error-container); }
+.alert p { margin: 2px 0 0; }
+
+.chip { display: inline-block; padding: 2px 10px; border-radius: 8px; font: var(--mat-sys-label-medium);
+        background: var(--mat-sys-surface-container-high); color: var(--mat-sys-on-surface-variant); white-space: nowrap; }
+.chip.good { background: #e3f4e6; color: #17602a; }
+.chip.warn { background: #fdf0d5; color: #7a4f00; }
+.chip.bad { background: var(--mat-sys-error-container); color: var(--mat-sys-on-error-container); }
+.chip.info { background: var(--mat-sys-primary-container); color: var(--mat-sys-on-primary-container); }
+
+.mini-table { width: 100%; border-collapse: collapse; font: var(--mat-sys-body-medium); }
+.mini-table th { text-align: start; font: var(--mat-sys-label-small); color: var(--mat-sys-on-surface-variant); padding: 6px 4px; }
+.mini-table td { padding: 6px 4px; border-top: 1px solid var(--mat-sys-outline-variant); }
+.mini-table td.num, .mini-table th.num { text-align: end; }
+
+.snack-error { --mat-snack-bar-container-color: var(--mat-sys-error-container); --mat-snack-bar-supporting-text-color: var(--mat-sys-on-error-container); }
+
+// Numbers, codes and student numbers stay left-to-right inside Arabic text.
+.ltr { direction: ltr; unicode-bidi: isolate; }
