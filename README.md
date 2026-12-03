@@ -52,6 +52,8 @@ and degree audits. Built with ASP.NET Core 10, EF Core 10 and SQL Server.
 | `Credit Hours System.Api` | Controllers (`Controllers/V1`), authorization, middleware, background workers, startup |
 | `CHS.Tests` | Policy, service, API (in-memory) and SQL Server (Testcontainers) tests |
 
+The Angular admin portal for registrar and admin staff is on the `frontend` branch of this repository.
+
 ## Run locally
 
 ### With Docker
