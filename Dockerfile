@@ -10,7 +10,7 @@ COPY CHS.BLL/ CHS.BLL/
 COPY ["Credit Hours System.Api/", "Credit Hours System.Api/"]
 RUN dotnet publish "Credit Hours System.Api/CreditHoursSystem.Api.csproj" -c Release -o /app --no-restore /p:UseAppHost=false
 
-FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS runtime
+FROM mcr.microsoft.com/dotnet/aspnet:11.0 AS runtime
 WORKDIR /app
 COPY --from=build /app .
 # Behind a reverse proxy / ingress that terminates TLS.
