@@ -1,6 +1,7 @@
 using CHS.Api.Infrastructure;
 using CHS.BLL.Dtos;
 using CHS.DAL;
+using CHS.DAL.Entities;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
@@ -182,6 +183,35 @@ namespace CHS.Tests
         {
             var (client, _) = await SignInAsync("20260001");
             Assert.Equal(HttpStatusCode.Forbidden, (await client.PostAsync("/api/v1/sections/1/grades/publish", null)).StatusCode);
+        }
+
+        [Fact]
+        public async Task TeachingAssistant_CannotSubmitGrades_ButLecturerCan()
+        {
+            using var scope = factory.Services.CreateScope();
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            var lecturer = await db.Instructors.SingleAsync(i => i.Email == "lecturer@example.edu");
+            var sectionId = await db.SectionMeetings.Where(m => m.InstructorId == lecturer.Id).Select(m => m.SectionId).FirstAsync();
+            var (client, _) = await SignInAsync("lecturer");
+
+            // A lecturer passes the permission check; the grades aren't a draft yet, so the workflow refuses with 409.
+            Assert.Equal(HttpStatusCode.Conflict, (await client.PostAsync($"/api/v1/sections/{sectionId}/grades/submit", null)).StatusCode);
+
+            var rank = lecturer.Rank;
+            lecturer.Rank = InstructorRank.TeachingAssistant;
+            await db.SaveChangesAsync();
+            try
+            {
+                Assert.Equal(HttpStatusCode.Forbidden, (await client.PostAsync($"/api/v1/sections/{sectionId}/grades/submit", null)).StatusCode);
+                // Teaching assistants still take attendance and see the grade sheet.
+                Assert.Equal(HttpStatusCode.OK, (await client.GetAsync($"/api/v1/sections/{sectionId}/attendance")).StatusCode);
+                Assert.Equal(HttpStatusCode.OK, (await client.GetAsync($"/api/v1/sections/{sectionId}/grades")).StatusCode);
+            }
+            finally
+            {
+                lecturer.Rank = rank;
+                await db.SaveChangesAsync();
+            }
         }
 
         [Fact]

@@ -22,7 +22,8 @@ and degree audits. Built with ASP.NET Core 10, EF Core 10 and SQL Server.
 - Holds (financial, disciplinary, ...) that block registration; the finance system can set them through an API
 
 **Grades and records**
-- Workflow: instructor draft → submit → department head approves (or returns) → registrar publishes → locked
+- Workflow: instructor draft → submit → department head approves (or returns) → registrar publishes → locked.
+  Teaching assistants take attendance and enter marks; a lecturer of the section submits
 - Corrections after publishing need a reason and are recorded in the audit log
 - Weekly attendance; too many absences bar the student from the final exam
 - GPA with the best attempt of retaken courses; standing per semester: Good, Dean's List, Probation,
@@ -52,7 +53,13 @@ and degree audits. Built with ASP.NET Core 10, EF Core 10 and SQL Server.
 | `Credit Hours System.Api` | Controllers (`Controllers/V1`), authorization, middleware, background workers, startup |
 | `CHS.Tests` | Policy, service, API (in-memory) and SQL Server (Testcontainers) tests |
 
-The Angular admin portal for registrar and admin staff is on the `frontend` branch of this repository.
+The web portals are Angular apps on their own branches of this repository:
+
+| Branch | Portal |
+|---|---|
+| `frontend` | Admin portal for registrar and admin staff |
+| `student` | Student portal: registration, timetable, transcript, degree audit |
+| `instructor` | Instructors and teaching assistants: attendance, marks, advising, department-head grade approvals |
 
 ## Run locally
 

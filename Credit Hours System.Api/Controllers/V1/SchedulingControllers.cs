@@ -134,10 +134,10 @@ namespace CHS.Api.Controllers.V1
         public async Task<ActionResult<GradeSheetDto>> SaveDraft(int id, SaveGradesRequest request, CancellationToken ct) =>
             await CanAsync(new SectionResource(id), Policies.TeachSection) ? FromResult(await grading.SaveDraftAsync(id, request, ct)) : ForbiddenProblem();
 
-        /// <summary>Sends complete grades to the department head.</summary>
+        /// <summary>Sends complete grades to the department head. Teaching assistants can't submit; a lecturer of the section does.</summary>
         [HttpPost("{id:int}/grades/submit"), Authorize(Policy = Policies.Teaching)]
         public async Task<ActionResult<GradeSheetDto>> Submit(int id, CancellationToken ct) =>
-            await CanAsync(new SectionResource(id), Policies.TeachSection) ? FromResult(await grading.SubmitAsync(id, ct)) : ForbiddenProblem();
+            await CanAsync(new SectionResource(id), Policies.SubmitSectionGrades) ? FromResult(await grading.SubmitAsync(id, ct)) : ForbiddenProblem();
 
         /// <summary>Department head approves the submitted grades.</summary>
         [HttpPost("{id:int}/grades/approve"), Authorize(Policy = Policies.Teaching)]

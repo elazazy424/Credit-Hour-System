@@ -1,6 +1,7 @@
 using CHS.Api.Infrastructure;
 using CHS.BLL.Common;
 using CHS.DAL;
+using CHS.DAL.Entities;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Filters;
@@ -21,6 +22,7 @@ namespace CHS.Api.Authorization
         public const string ViewStudent = "ViewStudent";
         public const string ActAsStudent = "ActAsStudent";
         public const string TeachSection = "TeachSection";
+        public const string SubmitSectionGrades = "SubmitSectionGrades";
         public const string HeadOfSectionDepartment = "HeadOfSectionDepartment";
         public const string AdviseEnrollment = "AdviseEnrollment";
 
@@ -33,6 +35,7 @@ namespace CHS.Api.Authorization
             options.AddPolicy(ViewStudent, p => p.AddRequirements(new StudentAccessRequirement(allowAdvisor: true)));
             options.AddPolicy(ActAsStudent, p => p.AddRequirements(new StudentAccessRequirement(allowAdvisor: false)));
             options.AddPolicy(TeachSection, p => p.AddRequirements(new SectionAccessRequirement(SectionRole.Instructor)));
+            options.AddPolicy(SubmitSectionGrades, p => p.AddRequirements(new SectionAccessRequirement(SectionRole.GradeSubmitter)));
             options.AddPolicy(HeadOfSectionDepartment, p => p.AddRequirements(new SectionAccessRequirement(SectionRole.DepartmentHead)));
             options.AddPolicy(AdviseEnrollment, p => p.AddRequirements(new EnrollmentAdvisorRequirement()));
         }
@@ -69,9 +72,13 @@ namespace CHS.Api.Authorization
         }
     }
 
-    public enum SectionRole { Instructor, DepartmentHead }
+    public enum SectionRole { Instructor, GradeSubmitter, DepartmentHead }
 
-    /// <summary>Instructor: staff, or an instructor who teaches a meeting of the section. DepartmentHead: admin, or the head of the course's department.</summary>
+    /// <summary>
+    /// Instructor: staff, or an instructor who teaches a meeting of the section.
+    /// GradeSubmitter: the same, except teaching assistants, who take attendance and enter marks but don't submit grades.
+    /// DepartmentHead: admin, or the head of the course's department.
+    /// </summary>
     public sealed class SectionAccessRequirement : IAuthorizationRequirement
     {
         public SectionAccessRequirement(SectionRole role) => Role = role;
@@ -86,7 +93,7 @@ namespace CHS.Api.Authorization
         protected override async Task HandleRequirementAsync(AuthorizationHandlerContext context, SectionAccessRequirement requirement, SectionResource resource)
         {
             var user = context.User;
-            if (requirement.Role == SectionRole.Instructor && user.IsStaff() || user.IsInRole(AppRoles.Admin))
+            if (requirement.Role != SectionRole.DepartmentHead && user.IsStaff() || user.IsInRole(AppRoles.Admin))
             {
                 context.Succeed(requirement);
                 return;
@@ -95,12 +102,19 @@ namespace CHS.Api.Authorization
             if (user.GetInstructorId() is not int instructorId)
                 return;
 
-            var allowed = requirement.Role == SectionRole.Instructor
-                ? await db.SectionMeetings.AnyAsync(m => m.SectionId == resource.SectionId && m.InstructorId == instructorId)
-                : await db.Sections.AnyAsync(s => s.Id == resource.SectionId && s.Course!.Department!.HeadInstructorId == instructorId);
+            var allowed = requirement.Role switch
+            {
+                SectionRole.Instructor => await TeachesAsync(resource.SectionId, instructorId),
+                SectionRole.GradeSubmitter => await TeachesAsync(resource.SectionId, instructorId) &&
+                    !await db.Instructors.AnyAsync(i => i.Id == instructorId && i.Rank == InstructorRank.TeachingAssistant),
+                _ => await db.Sections.AnyAsync(s => s.Id == resource.SectionId && s.Course!.Department!.HeadInstructorId == instructorId),
+            };
             if (allowed)
                 context.Succeed(requirement);
         }
+
+        private Task<bool> TeachesAsync(int sectionId, int instructorId) =>
+            db.SectionMeetings.AnyAsync(m => m.SectionId == sectionId && m.InstructorId == instructorId);
     }
 
     /// <summary>Staff, or the advisor of the student who owns the enrollment.</summary>
