@@ -1,0 +1,261 @@
+// Shapes of the Credit Hours System API (/api/v1) used by the student portal. Enums travel as their names.
+
+export type Term = 'Fall' | 'Spring' | 'Summer';
+export type StudentStatus = 'Active' | 'Suspended' | 'Dismissed' | 'Graduated' | 'Withdrawn';
+export type AcademicStanding = 'Good' | 'DeansList' | 'Probation' | 'FinalWarning' | 'Dismissed';
+export type GradeStatus = 'NotEntered' | 'Draft' | 'Submitted' | 'Approved' | 'Published';
+export type EnrollmentStatus = 'PendingApproval' | 'Registered' | 'Dropped' | 'Withdrawn' | 'Rejected' | 'Completed';
+export type MeetingType = 'Lecture' | 'Lab' | 'Tutorial';
+export type DayOfWeek = 'Sunday' | 'Monday' | 'Tuesday' | 'Wednesday' | 'Thursday' | 'Friday' | 'Saturday';
+export type CourseCategory = 'Mandatory' | 'Elective';
+export type HoldType = 'Financial' | 'Disciplinary' | 'Administrative' | 'Library';
+export type WaitlistStatus = 'Waiting' | 'Enrolled' | 'Cancelled' | 'Skipped';
+/** Status of a study-plan course in the degree audit. */
+export type AuditStatus = 'Passed' | 'InProgress' | 'Failed' | 'NotTaken';
+
+/** Teaching days, in timetable order. */
+export const WEEK_DAYS: DayOfWeek[] = ['Saturday', 'Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'];
+
+export interface PagedResult<T> {
+  items: T[];
+  page: number;
+  pageSize: number;
+  totalCount: number;
+  totalPages: number;
+  hasNextPage: boolean;
+}
+
+/** RFC 7807 problem details returned by the API for every error. */
+export interface ProblemDetails {
+  title?: string;
+  detail?: string;
+  status?: number;
+  errors?: Record<string, string[]>;
+}
+
+export interface UserInfo {
+  id: string;
+  userName: string;
+  displayName: string | null;
+  email: string | null;
+  roles: string[];
+  studentId: number | null;
+  instructorId: number | null;
+}
+
+export interface TokenResponse {
+  accessToken: string;
+  accessTokenExpiresAt: string;
+  refreshToken: string;
+  refreshTokenExpiresAt: string;
+  user: UserInfo;
+}
+
+export interface Semester {
+  id: number;
+  name: string;
+  term: Term;
+  year: number;
+  startDate: string;
+  endDate: string;
+  registrationStart: string;
+  registrationEnd: string;
+  addDropDeadline: string;
+  withdrawDeadline: string;
+}
+
+export interface Student {
+  id: number;
+  studentNumber: string;
+  fullName: string;
+  email: string;
+  phone: string | null;
+  programId: number;
+  programName: string;
+  advisorId: number | null;
+  advisorName: string | null;
+  admissionYear: number;
+  status: StudentStatus;
+  cumulativeGpa: number;
+  earnedCreditHours: number;
+  standing: AcademicStanding;
+}
+
+export interface StudentDetails {
+  summary: Student;
+  nationalId: string | null;
+  dateOfBirth: string | null;
+  hasActiveHolds: boolean;
+}
+
+export interface Meeting {
+  id: number;
+  type: MeetingType;
+  day: DayOfWeek;
+  startTime: string;
+  endTime: string;
+  roomId: number;
+  roomName: string;
+  instructorId: number;
+  instructorName: string;
+}
+
+export interface Section {
+  id: number;
+  courseId: number;
+  courseCode: string;
+  courseTitle: string;
+  creditHours: number;
+  semesterId: number;
+  semesterName: string;
+  code: string;
+  capacity: number;
+  enrolledCount: number;
+  waitlistCount: number;
+  gradeStatus: GradeStatus;
+  meetings: Meeting[];
+}
+
+export interface Enrollment {
+  id: number;
+  studentId: number;
+  studentNumber: string;
+  studentName: string;
+  sectionId: number;
+  courseCode: string;
+  courseTitle: string;
+  creditHours: number;
+  sectionCode: string;
+  semesterId: number;
+  semesterName: string;
+  status: EnrollmentStatus;
+  isRetake: boolean;
+  requestedAt: string;
+  advisorComment: string | null;
+  letterGrade: string | null;
+}
+
+export interface RegistrationSummary {
+  studentId: number;
+  semesterId: number;
+  semesterName: string;
+  maximumHours: number;
+  registeredHours: number;
+  registrationOpen: boolean;
+  activeHolds: string[];
+  enrollments: Enrollment[];
+}
+
+/** A section the student can see when registering, and whether they can enroll in it (with the API's reasons if not). */
+export interface AvailableSection {
+  section: Section;
+  canEnroll: boolean;
+  reasons: string[];
+}
+
+export interface EnrollOutcome {
+  enrollment: Enrollment;
+  message: string;
+}
+
+export interface WaitlistEntry {
+  id: number;
+  studentId: number;
+  studentName: string;
+  sectionId: number;
+  courseCode: string;
+  sectionCode: string;
+  position: number;
+  status: WaitlistStatus;
+  joinedAt: string;
+  note: string | null;
+}
+
+export interface TimetableEntry {
+  sectionId: number;
+  courseCode: string;
+  courseTitle: string;
+  sectionCode: string;
+  type: MeetingType;
+  day: DayOfWeek;
+  startTime: string;
+  endTime: string;
+  roomName: string;
+  instructorName: string;
+}
+
+export interface Hold {
+  id: number;
+  studentId: number;
+  type: HoldType;
+  reason: string;
+  blocksRegistration: boolean;
+  placedAt: string;
+  placedBy: string | null;
+  releasedAt: string | null;
+  releasedBy: string | null;
+}
+
+export interface TranscriptCourse {
+  courseCode: string;
+  courseTitle: string;
+  creditHours: number;
+  letter: string | null;
+  gradePoints: number | null;
+  isRetake: boolean;
+  countsInGpa: boolean;
+}
+
+export interface TranscriptSemester {
+  semesterId: number;
+  semesterName: string;
+  courses: TranscriptCourse[];
+  semesterGpa: number;
+  cumulativeGpa: number;
+  earnedHours: number;
+  standing: AcademicStanding;
+}
+
+export interface Transcript {
+  studentId: number;
+  studentNumber: string;
+  studentName: string;
+  programName: string;
+  semesters: TranscriptSemester[];
+  cumulativeGpa: number;
+  earnedCreditHours: number;
+  standing: AcademicStanding;
+}
+
+export interface AuditCourse {
+  courseCode: string;
+  courseTitle: string;
+  creditHours: number;
+  category: CourseCategory;
+  recommendedLevel: number;
+  status: AuditStatus;
+  letter: string | null;
+}
+
+export interface DegreeAudit {
+  studentId: number;
+  programName: string;
+  requiredCreditHours: number;
+  earnedCreditHours: number;
+  requiredElectiveHours: number;
+  earnedElectiveHours: number;
+  cumulativeGpa: number;
+  minimumGraduationGpa: number;
+  mandatoryCourses: AuditCourse[];
+  electiveCourses: AuditCourse[];
+  eligibleToGraduate: boolean;
+  outstandingRequirements: string[];
+}
+
+export interface AppNotification {
+  id: number;
+  title: string;
+  body: string;
+  createdAt: string;
+  readAt: string | null;
+}
