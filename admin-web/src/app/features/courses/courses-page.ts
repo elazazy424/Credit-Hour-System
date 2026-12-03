@@ -197,6 +197,6 @@ export class CoursesPage implements OnInit {
   }
 
   private loadAllCourses(): void {
-    this.api.courses({ page: 1, pageSize: 100 }).subscribe({ next: (r) => this.allCourses.set(r.items), error: () => undefined });
+    this.api.allCourses().subscribe({ next: (list) => this.allCourses.set(list), error: () => undefined });
   }
 }

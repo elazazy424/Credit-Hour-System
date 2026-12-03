@@ -83,3 +83,19 @@ body {
 
 // Numbers, codes and student numbers stay left-to-right inside Arabic text.
 .ltr { direction: ltr; unicode-bidi: isolate; }
+
+// A chip that can be clicked (e.g. to switch mandatory/elective).
+.chip-button { border: 0; cursor: pointer; font-family: inherit; }
+.chip-button:disabled { cursor: default; opacity: 0.6; }
+// Links inside table cells
+.table-card td.links a { margin-inline-end: 12px; }
+.table-card a { color: var(--mat-sys-primary); }
+// Small inline tables inside the side panel (roster, grade sheet)
+.mini-table { width: 100%; border-collapse: collapse; font: var(--mat-sys-body-small); }
+.mini-table th { text-align: start; font: var(--mat-sys-label-small); color: var(--mat-sys-on-surface-variant); padding: 4px; }
+.mini-table td { padding: 4px; border-top: 1px solid var(--mat-sys-outline-variant); }
+.mini-table td.num, .mini-table th.num { text-align: end; }
+.edit-drawer.wide { width: min(720px, 100vw); }
+.multiline-tooltip { white-space: pre-line; }
+.filters .hint { font: var(--mat-sys-body-small); color: var(--mat-sys-on-surface-variant); }
+.mini-table a, .edit-drawer a.ltr { color: var(--mat-sys-primary); text-decoration: none; }

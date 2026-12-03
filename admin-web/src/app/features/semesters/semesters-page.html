@@ -1,0 +1,117 @@
+<mat-drawer-container class="page-drawer-container" autosize>
+  <mat-drawer-content>
+    <div class="page-header">
+      <h1 class="page-title">{{ 'nav.semesters' | t }}</h1>
+      <span class="spacer"></span>
+      <button mat-flat-button (click)="open(null)"><mat-icon>add</mat-icon>{{ 'semesters.new' | t }}</button>
+    </div>
+
+    <div class="table-card">
+      <table mat-table [dataSource]="rows()">
+        <ng-container matColumnDef="name">
+          <th mat-header-cell *matHeaderCellDef>{{ 'common.name' | t }}</th>
+          <td mat-cell *matCellDef="let s">
+            {{ s.name }}
+            @if (s.id === semesterService.selectedId()) { <span class="chip info">{{ 'semesters.selected' | t }}</span> }
+          </td>
+        </ng-container>
+        <ng-container matColumnDef="term">
+          <th mat-header-cell *matHeaderCellDef>{{ 'semesters.term' | t }}</th>
+          <td mat-cell *matCellDef="let s">{{ 'term.' + s.term | t }} {{ s.year }}</td>
+        </ng-container>
+        <ng-container matColumnDef="dates">
+          <th mat-header-cell *matHeaderCellDef>{{ 'semesters.classes' | t }}</th>
+          <td mat-cell *matCellDef="let s">{{ i18n.date(s.startDate) }} – {{ i18n.date(s.endDate) }}</td>
+        </ng-container>
+        <ng-container matColumnDef="registration">
+          <th mat-header-cell *matHeaderCellDef>{{ 'semesters.registration' | t }}</th>
+          <td mat-cell *matCellDef="let s">{{ i18n.date(s.registrationStart) }} – {{ i18n.date(s.registrationEnd) }}</td>
+        </ng-container>
+        <ng-container matColumnDef="deadlines">
+          <th mat-header-cell *matHeaderCellDef>{{ 'semesters.deadlines' | t }}</th>
+          <td mat-cell *matCellDef="let s">
+            {{ 'semesters.addDropShort' | t }} {{ i18n.date(s.addDropDeadline) }} · {{ 'semesters.withdrawShort' | t }} {{ i18n.date(s.withdrawDeadline) }}
+          </td>
+        </ng-container>
+        <ng-container matColumnDef="phase">
+          <th mat-header-cell *matHeaderCellDef>{{ 'common.status' | t }}</th>
+          <td mat-cell *matCellDef="let s">
+            @let p = phase(s);
+            <span class="chip" [class.good]="p === 'registration'" [class.info]="p === 'running'">{{ 'semesters.phase.' + p | t }}</span>
+          </td>
+        </ng-container>
+
+        <tr mat-header-row *matHeaderRowDef="columns"></tr>
+        <tr mat-row *matRowDef="let row; columns: columns" [class.selected]="editing()?.id === row.id"
+            (click)="open(row)" (keydown.enter)="open(row)" tabindex="0"></tr>
+        <tr class="mat-row" *matNoDataRow>
+          <td class="table-empty" [attr.colspan]="columns.length">{{ 'common.empty' | t }}</td>
+        </tr>
+      </table>
+    </div>
+  </mat-drawer-content>
+
+  <mat-drawer class="edit-drawer" position="end" mode="over" [opened]="panelOpen()" (closedStart)="close()">
+    @if (panelOpen()) {
+      <h2>{{ editing() ? editing()!.name : ('semesters.new' | t) }}</h2>
+      <form [formGroup]="form" (ngSubmit)="save()">
+        <div class="row">
+          <mat-form-field>
+            <mat-label>{{ 'semesters.term' | t }}</mat-label>
+            <mat-select formControlName="term">
+              @for (t of terms; track t) {
+                <mat-option [value]="t">{{ 'term.' + t | t }}</mat-option>
+              }
+            </mat-select>
+          </mat-form-field>
+          <mat-form-field>
+            <mat-label>{{ 'semesters.year' | t }}</mat-label>
+            <input matInput type="number" formControlName="year" min="2000" max="2100" (blur)="suggestName()" />
+          </mat-form-field>
+        </div>
+        <mat-form-field>
+          <mat-label>{{ 'common.name' | t }}</mat-label>
+          <input matInput formControlName="name" (focus)="suggestName()" />
+          @if (form.controls.name.invalid) { <mat-error>{{ 'validation.required' | t }}</mat-error> }
+        </mat-form-field>
+        <div class="row">
+          <mat-form-field>
+            <mat-label>{{ 'semesters.start' | t }}</mat-label>
+            <input matInput type="date" formControlName="startDate" />
+          </mat-form-field>
+          <mat-form-field>
+            <mat-label>{{ 'semesters.end' | t }}</mat-label>
+            <input matInput type="date" formControlName="endDate" />
+          </mat-form-field>
+        </div>
+        <div class="row">
+          <mat-form-field>
+            <mat-label>{{ 'semesters.registrationStart' | t }}</mat-label>
+            <input matInput type="date" formControlName="registrationStart" />
+          </mat-form-field>
+          <mat-form-field>
+            <mat-label>{{ 'semesters.registrationEnd' | t }}</mat-label>
+            <input matInput type="date" formControlName="registrationEnd" />
+          </mat-form-field>
+        </div>
+        <div class="row">
+          <mat-form-field>
+            <mat-label>{{ 'semesters.addDrop' | t }}</mat-label>
+            <input matInput type="date" formControlName="addDropDeadline" />
+          </mat-form-field>
+          <mat-form-field>
+            <mat-label>{{ 'semesters.withdraw' | t }}</mat-label>
+            <input matInput type="date" formControlName="withdrawDeadline" />
+          </mat-form-field>
+        </div>
+        @if (form.invalid && form.touched) { <p class="hint">{{ 'semesters.allDates' | t }}</p> }
+        <p class="hint">{{ 'semesters.orderHint' | t }}</p>
+        <div class="drawer-actions">
+          <span class="spacer"></span>
+          <button mat-button type="button" (click)="close()">{{ 'common.close' | t }}</button>
+          <button mat-flat-button type="submit" [disabled]="saving()">{{ 'common.save' | t }}</button>
+        </div>
+      </form>
+    }
+  </mat-drawer>
+</mat-drawer-container>

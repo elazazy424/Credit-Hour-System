@@ -100,9 +100,9 @@ export interface Instructor {
   id: number;
   fullName: string;
   email: string;
-  rank: string;
+  rank: InstructorRank;
   departmentId: number;
-  departmentName?: string;
+  departmentName: string;
 }
 
 export interface Student {
@@ -200,4 +200,166 @@ export interface Enrollment {
   requestedAt: string;
   advisorComment: string | null;
   letterGrade: string | null;
+}
+
+export type InstructorRank = 'Professor' | 'AssociateProfessor' | 'AssistantProfessor' | 'Lecturer' | 'TeachingAssistant';
+export type CourseCategory = 'Mandatory' | 'Elective';
+export const INSTRUCTOR_RANKS: InstructorRank[] = ['Professor', 'AssociateProfessor', 'AssistantProfessor', 'Lecturer', 'TeachingAssistant'];
+export const TERMS: Term[] = ['Fall', 'Spring', 'Summer'];
+export const MEETING_TYPES: MeetingType[] = ['Lecture', 'Lab', 'Tutorial'];
+export const GRADE_STATUSES: GradeStatus[] = ['NotEntered', 'Draft', 'Submitted', 'Approved', 'Published'];
+/** Teaching days, in timetable order. */
+export const WEEK_DAYS: DayOfWeek[] = ['Saturday', 'Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'];
+export const ROLES = ['Admin', 'Registrar', 'Instructor', 'Student'] as const;
+export type Role = (typeof ROLES)[number];
+
+export interface Faculty {
+  id: number;
+  code: string;
+  name: string;
+}
+
+export interface FacultyRequest {
+  code: string;
+  name: string;
+}
+
+export interface DepartmentRequest {
+  code: string;
+  name: string;
+  facultyId: number;
+  headInstructorId: number | null;
+}
+
+export interface ProgramRequest {
+  code: string;
+  name: string;
+  departmentId: number;
+  requiredCreditHours: number;
+  requiredElectiveHours: number;
+  minimumGraduationGpa: number;
+}
+
+export interface StudyPlanCourse {
+  courseId: number;
+  courseCode: string;
+  courseTitle: string;
+  creditHours: number;
+  category: CourseCategory;
+  recommendedLevel: number;
+}
+
+export interface StudyPlanCourseRequest {
+  courseId: number;
+  category: CourseCategory;
+  recommendedLevel: number;
+}
+
+export interface InstructorRequest {
+  fullName: string;
+  email: string;
+  rank: InstructorRank;
+  departmentId: number;
+}
+
+export interface SemesterRequest {
+  name: string;
+  term: Term;
+  year: number;
+  startDate: string;
+  endDate: string;
+  registrationStart: string;
+  registrationEnd: string;
+  addDropDeadline: string;
+  withdrawDeadline: string;
+}
+
+export interface Room {
+  id: number;
+  name: string;
+  building: string | null;
+  capacity: number;
+  type: MeetingType;
+}
+
+export interface RoomRequest {
+  name: string;
+  building: string | null;
+  capacity: number;
+  type: MeetingType;
+}
+
+export interface SectionRequest {
+  courseId: number;
+  semesterId: number;
+  code: string;
+  capacity: number;
+}
+
+export interface MeetingRequest {
+  type: MeetingType;
+  day: DayOfWeek;
+  startTime: string;
+  endTime: string;
+  roomId: number;
+  instructorId: number;
+}
+
+export interface GradeEntry {
+  enrollmentId: number;
+  studentId: number;
+  studentNumber: string;
+  studentName: string;
+  midterm: number | null;
+  coursework: number | null;
+  preFinal: number | null;
+  final: number | null;
+  total: number | null;
+  letter: string | null;
+  gradePoints: number | null;
+  absences: number;
+  examBarred: boolean;
+}
+
+export interface GradeSheet {
+  sectionId: number;
+  courseCode: string;
+  courseTitle: string;
+  sectionCode: string;
+  semesterName: string;
+  status: GradeStatus;
+  entries: GradeEntry[];
+}
+
+export interface GradeCorrectionRequest {
+  midterm: number;
+  coursework: number;
+  preFinal: number;
+  final: number;
+  reason: string;
+}
+
+export interface AuditEntry {
+  id: number;
+  entityName: string;
+  entityKey: string;
+  action: string;
+  changes: string;
+  userName: string | null;
+  reason: string | null;
+  timestamp: string;
+}
+
+export interface RegisterRequest {
+  userName: string;
+  email: string;
+  password: string;
+  displayName: string;
+}
+
+export interface AssignUserRequest {
+  userName: string;
+  role: Role;
+  studentId: number | null;
+  instructorId: number | null;
 }

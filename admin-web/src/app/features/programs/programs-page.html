@@ -1,0 +1,171 @@
+<mat-drawer-container class="page-drawer-container" autosize>
+  <mat-drawer-content>
+    <div class="page-header">
+      <h1 class="page-title">{{ 'nav.programs' | t }}</h1>
+      <span class="spacer"></span>
+      <button mat-flat-button (click)="open(null)"><mat-icon>add</mat-icon>{{ 'programs.new' | t }}</button>
+    </div>
+
+    <div class="filters">
+      <mat-form-field class="search">
+        <mat-label>{{ 'common.search' | t }}</mat-label>
+        <mat-icon matPrefix>search</mat-icon>
+        <input matInput #box [value]="search()" (input)="search.set(box.value)" [placeholder]="'common.codeOrName' | t" />
+      </mat-form-field>
+      <mat-form-field>
+        <mat-label>{{ 'courses.department' | t }}</mat-label>
+        <mat-select [value]="departmentId()" (valueChange)="departmentId.set($event)">
+          <mat-option [value]="null">{{ 'common.all' | t }}</mat-option>
+          @for (d of departments(); track d.id) {
+            <mat-option [value]="d.id">{{ d.name }}</mat-option>
+          }
+        </mat-select>
+      </mat-form-field>
+    </div>
+
+    <div class="table-card">
+      @if (loading()) {
+        <mat-progress-bar mode="indeterminate" />
+      }
+      <table mat-table [dataSource]="rows()">
+        <ng-container matColumnDef="code">
+          <th mat-header-cell *matHeaderCellDef>{{ 'common.code' | t }}</th>
+          <td mat-cell *matCellDef="let p"><span class="ltr">{{ p.code }}</span></td>
+        </ng-container>
+        <ng-container matColumnDef="name">
+          <th mat-header-cell *matHeaderCellDef>{{ 'common.name' | t }}</th>
+          <td mat-cell *matCellDef="let p">{{ p.name }}</td>
+        </ng-container>
+        <ng-container matColumnDef="department">
+          <th mat-header-cell *matHeaderCellDef>{{ 'courses.department' | t }}</th>
+          <td mat-cell *matCellDef="let p">{{ p.departmentName }}</td>
+        </ng-container>
+        <ng-container matColumnDef="hours">
+          <th mat-header-cell *matHeaderCellDef>{{ 'programs.hoursShort' | t }}</th>
+          <td mat-cell *matCellDef="let p">{{ 'programs.hoursValue' | t: { total: p.requiredCreditHours, elective: p.requiredElectiveHours } }}</td>
+        </ng-container>
+        <ng-container matColumnDef="gpa">
+          <th mat-header-cell *matHeaderCellDef>{{ 'programs.minGpa' | t }}</th>
+          <td mat-cell *matCellDef="let p">{{ i18n.number(p.minimumGraduationGpa) }}</td>
+        </ng-container>
+
+        <tr mat-header-row *matHeaderRowDef="columns"></tr>
+        <tr mat-row *matRowDef="let row; columns: columns" [class.selected]="editing()?.id === row.id"
+            (click)="open(row)" (keydown.enter)="open(row)" tabindex="0"></tr>
+        <tr class="mat-row" *matNoDataRow>
+          <td class="table-empty" [attr.colspan]="columns.length">
+            {{ (failed() ? 'common.loadFailed' : loading() ? 'common.loading' : 'common.empty') | t }}
+          </td>
+        </tr>
+      </table>
+    </div>
+  </mat-drawer-content>
+
+  <mat-drawer class="edit-drawer" position="end" mode="over" [opened]="panelOpen()" (closedStart)="close()">
+    @if (panelOpen()) {
+      <h2>{{ editing() ? editing()!.name : ('programs.new' | t) }}</h2>
+      <form [formGroup]="form" (ngSubmit)="save()">
+        <div class="row">
+          <mat-form-field>
+            <mat-label>{{ 'common.code' | t }}</mat-label>
+            <input matInput formControlName="code" class="ltr" placeholder="CSE-BSC" />
+            @if (form.controls.code.invalid) { <mat-error>{{ 'validation.required' | t }}</mat-error> }
+          </mat-form-field>
+          <mat-form-field>
+            <mat-label>{{ 'programs.minGpa' | t }}</mat-label>
+            <input matInput type="number" step="0.01" formControlName="minimumGraduationGpa" min="0" max="4" />
+            @if (form.controls.minimumGraduationGpa.invalid) { <mat-error>{{ 'programs.gpaRange' | t }}</mat-error> }
+          </mat-form-field>
+        </div>
+        <mat-form-field>
+          <mat-label>{{ 'common.name' | t }}</mat-label>
+          <input matInput formControlName="name" />
+          @if (form.controls.name.invalid) { <mat-error>{{ 'validation.required' | t }}</mat-error> }
+        </mat-form-field>
+        <mat-form-field>
+          <mat-label>{{ 'courses.department' | t }}</mat-label>
+          <mat-select formControlName="departmentId">
+            @for (d of departments(); track d.id) {
+              <mat-option [value]="d.id">{{ d.name }}</mat-option>
+            }
+          </mat-select>
+          @if (form.controls.departmentId.invalid) { <mat-error>{{ 'validation.required' | t }}</mat-error> }
+        </mat-form-field>
+        <div class="row">
+          <mat-form-field>
+            <mat-label>{{ 'programs.totalHours' | t }}</mat-label>
+            <input matInput type="number" formControlName="requiredCreditHours" min="1" max="400" />
+          </mat-form-field>
+          <mat-form-field>
+            <mat-label>{{ 'programs.electiveHours' | t }}</mat-label>
+            <input matInput type="number" formControlName="requiredElectiveHours" min="0" max="400" />
+          </mat-form-field>
+        </div>
+        <div class="drawer-actions">
+          @if (editing()) {
+            <button mat-button type="button" class="delete" (click)="remove()" [disabled]="saving()">
+              <mat-icon>delete</mat-icon>{{ 'common.delete' | t }}
+            </button>
+          }
+          <span class="spacer"></span>
+          <button mat-button type="button" (click)="close()">{{ 'common.close' | t }}</button>
+          <button mat-flat-button type="submit" [disabled]="saving()">{{ 'common.save' | t }}</button>
+        </div>
+      </form>
+
+      @if (editing(); as program) {
+        <h3 class="sub">{{ 'programs.studyPlan' | t }}</h3>
+        <div class="facts">
+          <div><span>{{ 'category.Mandatory' | t }}</span><strong>{{ planHours().mandatory }}</strong></div>
+          <div><span>{{ 'category.Elective' | t }}</span><strong>{{ planHours().elective }}</strong></div>
+          <div><span>{{ 'programs.required' | t }}</span><strong>{{ program.requiredCreditHours }}</strong></div>
+        </div>
+        @for (group of planByLevel(); track group.level) {
+          <div class="level">{{ 'programs.level' | t: { level: group.level } }} <span>{{ 'programs.levelHours' | t: { hours: group.hours } }}</span></div>
+          @for (c of group.courses; track c.courseId) {
+            <div class="requisite">
+              <button type="button" class="chip chip-button" [class.info]="c.category === 'Elective'" [disabled]="saving()"
+                      (click)="updatePlanCourse(c, { category: c.category === 'Mandatory' ? 'Elective' : 'Mandatory' })"
+                      [attr.aria-label]="'programs.toggleCategory' | t">
+                {{ 'category.' + c.category | t }}
+              </button>
+              <span class="ltr">{{ c.courseCode }}</span>
+              <span class="name">{{ c.courseTitle }}</span>
+              <button mat-icon-button (click)="removeFromPlan(c)" [disabled]="saving()" [attr.aria-label]="'common.remove' | t">
+                <mat-icon>close</mat-icon>
+              </button>
+            </div>
+          }
+        } @empty {
+          <p class="hint">{{ 'programs.emptyPlan' | t }}</p>
+        }
+        <form class="add-requisite" [formGroup]="planForm" (ngSubmit)="addToPlan()">
+          <mat-form-field class="course">
+            <mat-label>{{ 'nav.courses' | t }}</mat-label>
+            <mat-select formControlName="courseId">
+              @for (c of planCandidates(); track c.id) {
+                <mat-option [value]="c.id"><span class="ltr">{{ c.code }}</span> — {{ c.title }}</mat-option>
+              }
+            </mat-select>
+          </mat-form-field>
+          <mat-form-field class="grow">
+            <mat-label>{{ 'programs.category' | t }}</mat-label>
+            <mat-select formControlName="category">
+              <mat-option value="Mandatory">{{ 'category.Mandatory' | t }}</mat-option>
+              <mat-option value="Elective">{{ 'category.Elective' | t }}</mat-option>
+            </mat-select>
+          </mat-form-field>
+          <mat-form-field class="grow">
+            <mat-label>{{ 'programs.levelLabel' | t }}</mat-label>
+            <mat-select formControlName="recommendedLevel">
+              @for (l of levels; track l) {
+                <mat-option [value]="l">{{ l }}</mat-option>
+              }
+            </mat-select>
+          </mat-form-field>
+          <button mat-stroked-button type="submit" [disabled]="saving() || planForm.invalid">{{ 'common.add' | t }}</button>
+        </form>
+      }
+    }
+  </mat-drawer>
+</mat-drawer-container>

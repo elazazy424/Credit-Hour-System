@@ -90,7 +90,7 @@ export class StudentsPage implements OnInit {
 
   ngOnInit(): void {
     this.api.programs().subscribe({ next: (p) => this.programs.set(p), error: (e: unknown) => this.notify.error(e) });
-    this.api.instructors().subscribe({ next: (r) => this.advisors.set(r.items), error: () => undefined });
+    this.api.allInstructors().subscribe({ next: (list) => this.advisors.set(list), error: () => undefined });
   }
 
   protected setFilter(change: Partial<StudentFilter>): void {

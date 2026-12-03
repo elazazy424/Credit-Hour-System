@@ -3,8 +3,6 @@ export interface NavItem {
   key: string;
   icon: string;
   path: string;
-  /** Pages that exist; the others show a "coming next" page for now. */
-  ready?: boolean;
   adminOnly?: boolean;
 }
 
@@ -14,14 +12,14 @@ export interface NavGroup {
 }
 
 export const NAVIGATION: NavGroup[] = [
-  { key: 'overview', items: [{ key: 'dashboard', icon: 'inbox', path: '/', ready: true }] },
+  { key: 'overview', items: [{ key: 'dashboard', icon: 'inbox', path: '/' }] },
   {
     key: 'catalog',
     items: [
       { key: 'faculties', icon: 'account_balance', path: '/faculties' },
       { key: 'departments', icon: 'apartment', path: '/departments' },
       { key: 'programs', icon: 'menu_book', path: '/programs' },
-      { key: 'courses', icon: 'library_books', path: '/courses', ready: true },
+      { key: 'courses', icon: 'library_books', path: '/courses' },
     ],
   },
   {
@@ -36,7 +34,7 @@ export const NAVIGATION: NavGroup[] = [
   {
     key: 'people',
     items: [
-      { key: 'students', icon: 'groups', path: '/students', ready: true },
+      { key: 'students', icon: 'groups', path: '/students' },
       { key: 'instructors', icon: 'co_present', path: '/instructors' },
     ],
   },
