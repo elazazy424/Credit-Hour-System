@@ -1,0 +1,134 @@
+<mat-drawer-container class="page-drawer-container" autosize>
+  <mat-drawer-content>
+    <div class="page-header">
+      <h1 class="page-title">{{ 'nav.grades' | t }}</h1>
+      @if (semesters.selected(); as s) { <span class="chip info">{{ s.name }}</span> }
+    </div>
+
+    <mat-button-toggle-group class="status-filter" [value]="status()" (change)="status.set($event.value)" hideSingleSelectionIndicator
+                             [attr.aria-label]="'common.status' | t">
+      <mat-button-toggle [value]="null">{{ 'common.all' | t }} ({{ sections().length }})</mat-button-toggle>
+      @for (s of statuses; track s) {
+        <mat-button-toggle [value]="s">{{ 'gradeStatus.' + s | t }} ({{ counts().get(s) ?? 0 }})</mat-button-toggle>
+      }
+    </mat-button-toggle-group>
+
+    <div class="filters">
+      <mat-form-field class="search">
+        <mat-label>{{ 'common.search' | t }}</mat-label>
+        <mat-icon matPrefix>search</mat-icon>
+        <input matInput #box [value]="search()" (input)="search.set(box.value)" [placeholder]="'courses.searchHint' | t" />
+      </mat-form-field>
+      <span class="hint">{{ 'grades.workflow' | t }}</span>
+    </div>
+
+    <div class="table-card">
+      @if (loading()) {
+        <mat-progress-bar mode="indeterminate" />
+      }
+      <table mat-table [dataSource]="rows()">
+        <ng-container matColumnDef="course">
+          <th mat-header-cell *matHeaderCellDef>{{ 'nav.courses' | t }}</th>
+          <td mat-cell *matCellDef="let s"><span class="ltr">{{ s.courseCode }}</span> — {{ s.courseTitle }}</td>
+        </ng-container>
+        <ng-container matColumnDef="code">
+          <th mat-header-cell *matHeaderCellDef>{{ 'sections.section' | t }}</th>
+          <td mat-cell *matCellDef="let s"><span class="ltr">{{ s.code }}</span></td>
+        </ng-container>
+        <ng-container matColumnDef="students">
+          <th mat-header-cell *matHeaderCellDef>{{ 'sections.enrolled' | t }}</th>
+          <td mat-cell *matCellDef="let s">{{ s.enrolledCount }}</td>
+        </ng-container>
+        <ng-container matColumnDef="status">
+          <th mat-header-cell *matHeaderCellDef>{{ 'common.status' | t }}</th>
+          <td mat-cell *matCellDef="let s">
+            <span class="chip" [class.good]="s.gradeStatus === 'Published'" [class.info]="s.gradeStatus === 'Approved'"
+                  [class.warn]="s.gradeStatus === 'Submitted'">{{ 'gradeStatus.' + s.gradeStatus | t }}</span>
+          </td>
+        </ng-container>
+
+        <tr mat-header-row *matHeaderRowDef="columns"></tr>
+        <tr mat-row *matRowDef="let row; columns: columns" [class.selected]="selectedId() === row.id"
+            (click)="open(row.id)" (keydown.enter)="open(row.id)" tabindex="0"></tr>
+        <tr class="mat-row" *matNoDataRow>
+          <td class="table-empty" [attr.colspan]="columns.length">
+            {{ (!semesters.selectedId() ? 'common.pickSemester' : failed() ? 'common.loadFailed' : loading() ? 'common.loading' : 'grades.empty') | t }}
+          </td>
+        </tr>
+      </table>
+    </div>
+  </mat-drawer-content>
+
+  <mat-drawer class="edit-drawer wide" position="end" mode="over" [opened]="panelOpen()" (closedStart)="close()">
+    @if (panelOpen()) {
+      @if (sheet(); as g) {
+        <h2><span class="ltr">{{ g.courseCode }}/{{ g.sectionCode }}</span> — {{ g.courseTitle }}</h2>
+        <div class="facts">
+          <div><span>{{ 'common.status' | t }}</span><strong>{{ 'gradeStatus.' + g.status | t }}</strong></div>
+          <div><span>{{ 'sections.enrolled' | t }}</span><strong>{{ g.entries.length }}</strong></div>
+          <div><span>{{ 'shell.semester' | t }}</span><strong>{{ g.semesterName }}</strong></div>
+        </div>
+        <p class="hint">{{ 'grades.statusHelp.' + g.status | t }}</p>
+        <div class="sheet-actions">
+          @if (g.status === 'Approved') {
+            <button mat-flat-button (click)="publish()" [disabled]="busy()"><mat-icon>publish</mat-icon>{{ 'dashboard.publish' | t }}</button>
+          }
+          @if (g.status === 'Submitted' || g.status === 'Approved') {
+            <button mat-stroked-button (click)="returnToInstructor()" [disabled]="busy()"><mat-icon>undo</mat-icon>{{ 'grades.return' | t }}</button>
+          }
+          <a mat-button [routerLink]="['/sections']" [queryParams]="{ edit: g.sectionId }">{{ 'grades.openSection' | t }}</a>
+          <a mat-button [routerLink]="['/audit']" [queryParams]="{ entity: 'Section', key: g.sectionId }">{{ 'grades.history' | t }}</a>
+        </div>
+        @if (g.entries.length) {
+          <table class="mini-table">
+            <thead>
+              <tr>
+                <th>{{ 'students.number' | t }}</th>
+                <th>{{ 'students.name' | t }}</th>
+                <th class="num" [matTooltip]="'grades.midterm' | t">{{ 'grades.midtermShort' | t }}</th>
+                <th class="num" [matTooltip]="'grades.coursework' | t">{{ 'grades.courseworkShort' | t }}</th>
+                <th class="num" [matTooltip]="'grades.preFinal' | t">{{ 'grades.preFinalShort' | t }}</th>
+                <th class="num" [matTooltip]="'grades.final' | t">{{ 'grades.finalShort' | t }}</th>
+                <th class="num">{{ 'grades.total' | t }}</th>
+                <th>{{ 'grades.letter' | t }}</th>
+                <th class="num" [matTooltip]="'grades.absences' | t">{{ 'grades.absencesShort' | t }}</th>
+                @if (g.status === 'Published') { <th></th> }
+              </tr>
+            </thead>
+            <tbody>
+              @for (e of g.entries; track e.enrollmentId) {
+                <tr>
+                  <td><a class="ltr" [routerLink]="['/students']" [queryParams]="{ edit: e.studentId }">{{ e.studentNumber }}</a></td>
+                  <td>{{ e.studentName }}</td>
+                  <td class="num">{{ mark(e.midterm) }}</td>
+                  <td class="num">{{ mark(e.coursework) }}</td>
+                  <td class="num">{{ mark(e.preFinal) }}</td>
+                  <td class="num">{{ mark(e.final) }}</td>
+                  <td class="num">{{ mark(e.total) }}</td>
+                  <td class="letter ltr">{{ e.letter ?? '—' }}</td>
+                  <td class="num" [class.barred]="e.examBarred" [matTooltip]="e.examBarred ? ('grades.barred' | t) : ''">{{ e.absences }}</td>
+                  @if (g.status === 'Published') {
+                    <td>
+                      <button mat-icon-button (click)="correct(e)" [disabled]="busy()" [matTooltip]="'grades.correct' | t"
+                              [attr.aria-label]="'grades.correct' | t">
+                        <mat-icon>edit</mat-icon>
+                      </button>
+                    </td>
+                  }
+                </tr>
+              }
+            </tbody>
+          </table>
+        } @else {
+          <p class="hint">{{ 'sections.emptyRoster' | t }}</p>
+        }
+        <div class="drawer-actions">
+          <span class="spacer"></span>
+          <button mat-button type="button" (click)="close()">{{ 'common.close' | t }}</button>
+        </div>
+      } @else {
+        <mat-progress-bar mode="indeterminate" />
+      }
+    }
+  </mat-drawer>
+</mat-drawer-container>

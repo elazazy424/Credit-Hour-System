@@ -12,9 +12,20 @@ The web portal for registrar and admin staff, built with Angular 21 and Angular 
 - **Dashboard**: what needs attention in the chosen semester — grades to publish (with a Publish button), grades
   waiting for the department head, registrations waiting for an advisor, full sections — plus seats filled and
   students on probation or final warning.
-- **Courses**: search and filters, create/edit/delete in a side panel, prerequisites and corequisites.
-- **Students**: search and filters (program, standing, status), create/edit/delete with the full record.
-- The other sidebar pages show a "coming next" placeholder.
+- **Catalog**: faculties, departments (with the head of department), programs with their study plan (courses by
+  level, mandatory or elective), and courses with prerequisites and corequisites.
+- **Scheduling**: semesters with their registration window and deadlines; rooms; sections of the chosen semester
+  with seats, weekly meetings (room and instructor clashes are refused by the API) and the class list; a weekly
+  timetable for the whole semester, one room or one instructor.
+- **People**: students (search by program, standing, status; full record) and instructors.
+- **Grades**: sections of the semester by grade status, the grade sheet, publishing approved grades, returning
+  grades to the instructor with a comment, and correcting a published grade with a reason.
+- **Users and roles** (Admin only): create accounts and give them a role; Student and Instructor accounts are
+  linked to their record.
+- **Audit log**: every change to the academic data, filtered by record type and ID, with old and new values.
+
+Every list opens a side panel to create or edit. Pages link to each other, e.g. `/sections?edit=12`,
+`/timetable?room=3`, `/programs?department=1`, `/audit?entity=Section&key=12`.
 
 ## Run it
 
@@ -58,8 +69,8 @@ Content-Security-Policy.
 | `src/app/core` | API client and models, sign-in and token refresh, semester selection, notifications |
 | `src/app/i18n` | English and Arabic texts (`en.ts`, `ar.ts`), the `t` pipe, right-to-left switching |
 | `src/app/layout` | Sidebar shell, navigation list, Ctrl+K palette |
-| `src/app/features` | Pages: login, dashboard, courses, students |
-| `src/app/shared` | Paged list loader, confirmation dialog, placeholder page |
+| `src/app/features` | One folder per page: login, dashboard, catalog, scheduling, people, grades, users, audit |
+| `src/app/shared` | Paged list loader, confirmation dialog, request and time helpers |
 
 To add a text, add the key to `en.ts` and `ar.ts` (the build fails if Arabic is missing a key) and use
 `{{ 'section.key' | t }}`.

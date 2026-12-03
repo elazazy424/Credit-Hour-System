@@ -1,0 +1,79 @@
+<div class="page-header">
+  <h1 class="page-title">{{ 'nav.timetable' | t }}</h1>
+  @if (semesters.selected(); as s) { <span class="chip info">{{ s.name }}</span> }
+  <span class="spacer"></span>
+  <mat-button-toggle-group [value]="view()" (change)="show($event.value)" [attr.aria-label]="'timetable.view' | t" hideSingleSelectionIndicator>
+    <mat-button-toggle value="all">{{ 'timetable.all' | t }}</mat-button-toggle>
+    <mat-button-toggle value="room">{{ 'timetable.byRoom' | t }}</mat-button-toggle>
+    <mat-button-toggle value="instructor">{{ 'timetable.byInstructor' | t }}</mat-button-toggle>
+  </mat-button-toggle-group>
+</div>
+
+<div class="filters">
+  @if (view() === 'room') {
+    <mat-form-field class="search">
+      <mat-label>{{ 'sections.room' | t }}</mat-label>
+      <mat-select [value]="roomId()" (valueChange)="roomId.set($event)">
+        @for (r of rooms(); track r.id) {
+          <mat-option [value]="r.id"><span class="ltr">{{ r.name }}</span> · {{ 'meetingType.' + r.type | t }} · {{ 'sections.seatsCount' | t: { count: r.capacity } }}</mat-option>
+        }
+      </mat-select>
+    </mat-form-field>
+  }
+  @if (view() === 'instructor') {
+    <mat-form-field class="search">
+      <mat-label>{{ 'sections.instructor' | t }}</mat-label>
+      <mat-select [value]="instructorId()" (valueChange)="instructorId.set($event)">
+        @for (i of instructors(); track i.id) {
+          <mat-option [value]="i.id">{{ i.fullName }} · {{ i.departmentName }}</mat-option>
+        }
+      </mat-select>
+    </mat-form-field>
+  }
+  <span class="summary">
+    {{ 'timetable.meetings' | t: { count: meetingCount() } }}
+    @if (clashCount()) { · <span class="chip bad">{{ 'timetable.clashes' | t: { count: clashCount() } }}</span> }
+    @if (view() === 'all' && unscheduled().length) {
+      · <a routerLink="/sections" class="chip warn">{{ 'timetable.unscheduled' | t: { count: unscheduled().length } }}</a>
+    }
+  </span>
+</div>
+
+<div class="table-card grid-card">
+  @if (loading()) {
+    <mat-progress-bar mode="indeterminate" />
+  }
+  @if (!semesters.selectedId()) {
+    <p class="table-empty">{{ 'common.pickSemester' | t }}</p>
+  } @else if (failed()) {
+    <p class="table-empty">{{ 'common.loadFailed' | t }}</p>
+  } @else {
+    <div class="grid" [style.--days]="days().length">
+      <div class="corner"></div>
+      @for (d of days(); track d) {
+        <div class="day-head">{{ 'day.' + d | t }}</div>
+      }
+      <div class="hours" [style.height.px]="gridHeight()">
+        @for (h of hours(); track h) {
+          <div class="hour ltr">{{ h }}</div>
+        }
+      </div>
+      @for (d of days(); track d) {
+        <div class="day" [style.height.px]="gridHeight()">
+          @for (b of blocks().get(d); track b.meeting.id) {
+            <a class="block" [class]="'type-' + b.meeting.type" [class.clash]="b.clash"
+               [routerLink]="['/sections']" [queryParams]="{ edit: b.section.id }"
+               [style.top.px]="b.top" [style.height.px]="b.height"
+               [style.inset-inline-start]="'calc(' + (b.lane / b.lanes) * 100 + '% + 2px)'"
+               [style.width]="'calc(' + 100 / b.lanes + '% - 4px)'"
+               [matTooltip]="tooltip(b)" matTooltipClass="multiline-tooltip">
+              <strong class="ltr">{{ b.section.courseCode }}/{{ b.section.code }}</strong>
+              <span class="ltr">{{ shortTime(b.meeting.startTime) }}–{{ shortTime(b.meeting.endTime) }}</span>
+              <span>{{ view() === 'room' ? b.meeting.instructorName : b.meeting.roomName }}</span>
+            </a>
+          }
+        </div>
+      }
+    </div>
+  }
+</div>

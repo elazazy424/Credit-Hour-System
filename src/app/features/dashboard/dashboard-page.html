@@ -69,7 +69,11 @@
           <a mat-button routerLink="/students" [queryParams]="{ edit: task.enrollment!.studentId }">{{ 'dashboard.openStudent' | t }}</a>
         }
         @default {
-          <a mat-button routerLink="/sections">{{ 'dashboard.openSection' | t }}</a>
+          @if (task.kind === 'headApproval') {
+            <a mat-button routerLink="/grades" [queryParams]="{ edit: task.section!.id }">{{ 'dashboard.openGrades' | t }}</a>
+          } @else {
+            <a mat-button routerLink="/sections" [queryParams]="{ edit: task.section!.id }">{{ 'dashboard.openSection' | t }}</a>
+          }
         }
       }
     </div>

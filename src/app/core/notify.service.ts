@@ -15,7 +15,12 @@ export class NotifyService {
   }
 
   error(error: unknown): void {
-    this.snackBar.open(this.describe(error), this.i18n.t('common.close'), { duration: 8000, panelClass: 'snack-error' });
+    this.fail(this.describe(error));
+  }
+
+  /** An error message written by the page itself. */
+  fail(message: string): void {
+    this.snackBar.open(message, this.i18n.t('common.close'), { duration: 8000, panelClass: 'snack-error' });
   }
 
   /** The API returns ProblemDetails; show its detail or validation messages. */

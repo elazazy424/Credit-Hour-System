@@ -14,3 +14,6 @@ export const signedOutGuard: CanActivateFn = () => {
   const auth = inject(AuthService);
   return auth.isSignedIn() && auth.isStaff() ? inject(Router).createUrlTree(['/']) : true;
 };
+
+/** Pages only the Admin role may open (user management); others go to the dashboard. */
+export const adminGuard: CanActivateFn = () => (inject(AuthService).isAdmin() ? true : inject(Router).createUrlTree(['/']));
