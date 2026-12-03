@@ -54,7 +54,7 @@ jobs:
       - name: Build image
         run: docker build -t credit-hours-api:${{ github.sha }} .
       - name: Scan image (Trivy)
-        uses: aquasecurity/trivy-action@0.28.0
+        uses: aquasecurity/trivy-action@v0.36.0
         with:
           image-ref: credit-hours-api:${{ github.sha }}
           severity: CRITICAL,HIGH
