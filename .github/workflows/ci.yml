@@ -40,7 +40,7 @@ jobs:
           dotnet list "Credit Hours System.Api.sln" package --vulnerable --include-transitive 2>&1 | tee vulnerable.txt
           ! grep -q -E "Critical|High" vulnerable.txt
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: test-results
