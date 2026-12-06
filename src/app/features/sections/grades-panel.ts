@@ -59,6 +59,9 @@ export function parseMark(text: string, max: number): number | null | 'invalid' 
           <span [class]="gradeStatusClass(sh.status)">{{ 'gradeStatus.' + sh.status | t }}</span>
           <span class="muted limits">{{ limits() }}</span>
         </div>
+        @if (sh.isPassFail) {
+          <p class="note"><mat-icon inline>rule</mat-icon> {{ 'grades.passFailNote' | t }}</p>
+        }
         @if (editable()) {
           @if (staff.isTeachingAssistant()) {
             <p class="note"><mat-icon inline>info</mat-icon> {{ 'grades.taNote' | t }}</p>
@@ -81,10 +84,13 @@ export function parseMark(text: string, max: number): number | null | 'invalid' 
                 @if (e.absenceExcused) { <span class="chip warn">{{ 'grades.excused' | t }}</span> }
                 @else if (e.examBarred) { <span class="chip bad">{{ 'attendance.barred' | t }}</span> }
                 @if (e.gradeCap) { <span class="chip">{{ 'grades.cap' | t: { cap: e.gradeCap } }}</span> }
+                @if (e.missedFinalExcused) { <span class="chip warn">{{ 'grades.incomplete' | t }}</span> }
               </span>
               @for (p of parts(); track p.key) {
                 <span class="num" role="cell">
-                  @if (editable()) {
+                  @if (p.key === 'final' && e.missedFinalExcused) {
+                    <span class="ltr muted" [title]="'grades.makeupNote' | t">I</span>
+                  } @else if (editable()) {
                     <input class="mark ltr" inputmode="decimal" [value]="text(e, p.key)" [class.invalid]="invalid(e, p.key)"
                            (input)="edit(e, p.key, $any($event.target).value)" [attr.aria-label]="e.studentName + ' · ' + ('grades.' + p.key | t)" />
                   } @else {
@@ -231,7 +237,9 @@ export class GradesPanel {
     const sheet = this.sheet();
     if (!sheet) return;
     const parts = partsOf(sheet.limits);
-    const missing = sheet.entries.filter((e) => !e.examBarred && parts.some((p) => e[p.key] === null)).length;
+    const missing = sheet.entries.filter(
+      (e) => !e.examBarred && parts.some((p) => e[p.key] === null && !(p.key === 'final' && e.missedFinalExcused)),
+    ).length;
     confirmAction(this.dialog, {
       title: this.i18n.t('grades.submitTitle', { code: sheet.courseCode }),
       message: this.i18n.t('grades.submitMessage') + (missing ? ' ' + this.i18n.t('grades.missing', { count: missing }) : ''),

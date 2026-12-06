@@ -74,6 +74,9 @@ export const EN = {
     saved: 'Attendance saved for week {week}',
   },
   grades: {
+    passFailNote: 'Pass / fail course: 60 or more is P, otherwise NP. It doesn’t count in the GPA.',
+    incomplete: 'Incomplete (I)',
+    makeupNote: 'Missed the final with an accepted excuse; the registrar records the make-up final.',
     taNote: 'Teaching assistants enter and save marks. A lecturer of the section submits the sheet to the department head.',
     locked: 'This sheet has been submitted, so marks can’t be changed here. If it’s returned, you can edit it again.',
     student: 'Student',

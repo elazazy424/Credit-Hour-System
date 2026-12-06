@@ -185,6 +185,9 @@ export interface GradeEntry {
   absenceExcused: boolean;
   /** The best letter a retake can earn (B+, C+, D+ or B), if any. */
   gradeCap: string | null;
+  /** Missed the final with an accepted excuse: I until the make-up final, recorded by the registrar (art. 17). */
+  missedFinalExcused: boolean;
+  incompleteDeadline: string | null;
 }
 
 /** Most marks for each part (bylaw art. 27). practicalExam is null for courses without a practical exam. */
@@ -203,6 +206,8 @@ export interface GradeSheet {
   semesterName: string;
   status: GradeStatus;
   hasPracticalExam: boolean;
+  /** Graded P / NP instead of a letter (e.g. summer training). */
+  isPassFail: boolean;
   limits: GradeLimits;
   entries: GradeEntry[];
 }

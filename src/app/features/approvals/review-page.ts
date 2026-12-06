@@ -52,6 +52,7 @@ import { limitsText, partsOf } from '../sections/grades-panel';
                   @if (e.absenceExcused) { <span class="chip warn">{{ 'grades.excused' | t }}</span> }
                   @else if (e.examBarred) { <span class="chip bad">{{ 'attendance.barred' | t }}</span> }
                   @if (e.gradeCap) { <span class="chip">{{ 'grades.cap' | t: { cap: e.gradeCap } }}</span> }
+                  @if (e.missedFinalExcused) { <span class="chip warn">{{ 'grades.incomplete' | t }}</span> }
                 </td>
                 @for (p of parts(); track p.key) { <td class="num ltr part">{{ e[p.key] ?? '—' }}</td> }
                 <td class="num ltr"><strong>{{ e.total ?? '—' }}</strong></td>
