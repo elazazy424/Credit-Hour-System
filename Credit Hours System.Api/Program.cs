@@ -193,6 +193,8 @@ builder.Services.AddHttpClient(OutboxDispatcher.HttpClientName, c => c.Timeout =
 builder.Services.AddSingleton<OutboxDispatcher>();
 if (configuration.GetValue("Outbox:Enabled", true))
     builder.Services.AddHostedService(sp => sp.GetRequiredService<OutboxDispatcher>());
+if (configuration.GetValue("Jobs:ExpireIncompletes", true))
+    builder.Services.AddHostedService<IncompleteExpiryJob>();
 
 builder.Services.Configure<OpenAIOptions>(configuration.GetSection("OpenAI"));
 builder.Services.AddHttpClient<ChatBotService>(c => c.Timeout = TimeSpan.FromSeconds(30));

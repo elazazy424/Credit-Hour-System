@@ -29,6 +29,9 @@ DELETE FROM dbo.SemesterRecords;
 DELETE FROM dbo.Holds;
 DELETE FROM dbo.PrerequisiteWaivers;
 DELETE FROM dbo.StudentSuspensions;
+DELETE FROM dbo.TransferCredits;
+DELETE FROM dbo.NonRegistrationWarnings;
+DELETE FROM dbo.MinimumLoadExceptions;
 
 -- User accounts (they reference students and instructors)
 DELETE FROM dbo.AspNetUserRoles;

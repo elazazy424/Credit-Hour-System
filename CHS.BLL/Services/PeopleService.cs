@@ -1,5 +1,6 @@
 using CHS.BLL.Common;
 using CHS.BLL.Dtos;
+using CHS.BLL.Policies;
 using CHS.DAL;
 using CHS.DAL.Entities;
 using Microsoft.EntityFrameworkCore;
@@ -50,7 +51,10 @@ namespace CHS.BLL.Services
                 s.AdmissionYear, s.Status, s.CumulativeGpa, s.EarnedCreditHours, s.Standing,
                 // Bylaw art. 28 levels (same thresholds as LevelPolicy, written out so SQL can compute them).
                 s.EarnedCreditHours >= 102 ? 4 : s.EarnedCreditHours >= 66 ? 3 : s.EarnedCreditHours >= 32 ? 2 : 1,
-                s.WarningCount));
+                s.WarningCount, s.SecondaryTrack, s.IsAuditor, s.ProgramChanges,
+                // Bylaw art. 28 rating (same thresholds as RatingPolicy).
+                s.CumulativeGpa >= 3.5m ? "Excellent" : s.CumulativeGpa >= 3.0m ? "VeryGood" : s.CumulativeGpa >= 2.5m ? "Good"
+                    : s.CumulativeGpa >= 2.0m ? "Pass" : s.CumulativeGpa >= 1.0m ? "Weak" : "VeryWeak"));
 
         public Task<PagedResult<StudentDto>> GetStudentsAsync(StudentQuery query, PageRequest page, CancellationToken ct = default)
         {
@@ -125,6 +129,14 @@ namespace CHS.BLL.Services
             if (r.AdvisorId != null && !await db.Instructors.AnyAsync(i => i.Id == r.AdvisorId, ct))
                 return Result.NotFound("Advisor not found.");
 
+            // Bylaw art. 3: a student can change program at most twice.
+            if (id != null && student.ProgramId != r.ProgramId)
+            {
+                if (student.ProgramChanges >= TransferPolicy.MaximumProgramChanges)
+                    return Result.Conflict($"The student has already changed program {TransferPolicy.MaximumProgramChanges} times, the most allowed.");
+                student.ProgramChanges++;
+            }
+
             student.StudentNumber = number;
             student.FullName = r.FullName.Trim();
             student.Email = email;
@@ -135,6 +147,8 @@ namespace CHS.BLL.Services
             student.AdvisorId = r.AdvisorId;
             student.AdmissionYear = r.AdmissionYear;
             student.Status = r.Status;
+            student.SecondaryTrack = r.SecondaryTrack;
+            student.IsAuditor = r.IsAuditor;
             return null;
         }
 

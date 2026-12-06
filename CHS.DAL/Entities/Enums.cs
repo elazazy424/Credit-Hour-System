@@ -89,7 +89,27 @@ namespace CHS.DAL.Entities
         /// <summary>Withdrawn.</summary>
         W = 14,
         /// <summary>Incomplete.</summary>
-        I = 15
+        I = 15,
+        /// <summary>Pass in a pass/fail course (summer training): earns no hours and doesn't count in the GPA.</summary>
+        P = 16,
+        /// <summary>Not passed in a pass/fail course.</summary>
+        NP = 17
+    }
+
+    /// <summary>The secondary-school track a student was admitted from (bylaw art. 1).</summary>
+    public enum SecondaryTrack
+    {
+        Mathematics = 1,
+        /// <summary>Science-track students must pass the program's Math 2 course before level 2 courses.</summary>
+        Science = 2
+    }
+
+    /// <summary>How a section is taught (bylaw art. 7).</summary>
+    public enum DeliveryMode
+    {
+        FaceToFace = 1,
+        /// <summary>60-70% face to face, the rest online.</summary>
+        Hybrid = 2
     }
 
     public enum AcademicStanding

@@ -42,6 +42,13 @@ namespace CHS.BLL.Policies
             return (LetterGrade.F, 0m);
         }
 
+        /// <summary>Pass/fail course (art. 21): P from 60%, otherwise NP; a student barred from the final gets NP.</summary>
+        public static LetterGrade PassFail(decimal total, bool examBarred = false) =>
+            !examBarred && total >= PassMark ? LetterGrade.P : LetterGrade.NP;
+
+        /// <summary>The lowest passing total (D, or P in a pass/fail course).</summary>
+        public const decimal PassMark = 60m;
+
         /// <summary>Points of a letter on the scale (0 for F, W and I).</summary>
         public static decimal PointsOf(LetterGrade letter) =>
             Scale.Where(s => s.Letter == letter).Select(s => s.Points).FirstOrDefault();
@@ -51,15 +58,18 @@ namespace CHS.BLL.Policies
         /// Letters are ordered best first, so a smaller enum value is a better grade.
         /// </summary>
         public static (LetterGrade Letter, decimal Points) ApplyCap((LetterGrade Letter, decimal Points) grade, LetterGrade? cap) =>
-            cap is LetterGrade c && grade.Letter < c && grade.Letter != LetterGrade.F ? (c, PointsOf(c)) : grade;
+            cap is LetterGrade c && grade.Letter < c && grade.Letter <= LetterGrade.D ? (c, PointsOf(c)) : grade;
 
-        /// <summary>True for letters that earn credit (D and above).</summary>
+        /// <summary>True for letters that pass the course (D and above, or P).</summary>
         public static bool IsPassing(LetterGrade? letter) =>
-            letter is not null and not LetterGrade.F and not LetterGrade.W and not LetterGrade.I;
+            letter is not null and not LetterGrade.F and not LetterGrade.W and not LetterGrade.I and not LetterGrade.NP;
 
-        /// <summary>True for letters that count in the GPA (everything except W and I).</summary>
+        /// <summary>True for a failing letter (F, or NP in a pass/fail course).</summary>
+        public static bool IsFailing(LetterGrade? letter) => letter is LetterGrade.F or LetterGrade.NP;
+
+        /// <summary>True for letters that count in the GPA (everything except W, I, P and NP).</summary>
         public static bool CountsInGpa(LetterGrade? letter) =>
-            letter is not null and not LetterGrade.W and not LetterGrade.I;
+            letter is not null and not LetterGrade.W and not LetterGrade.I and not LetterGrade.P and not LetterGrade.NP;
 
         public static string Display(LetterGrade? letter) => letter switch
         {
@@ -87,6 +97,13 @@ namespace CHS.BLL.Policies
 
         /// <summary>Fewest hours a student may hold in a regular semester (withdrawals can't go below it).</summary>
         public const int MinimumHours = 9;
+
+        /// <summary>
+        /// The fewest hours this student must hold this semester: 9 in a regular semester, none in summer, only the
+        /// hours left when the student is about to graduate, none when the board made an exception.
+        /// </summary>
+        public static int MinimumHoursFor(Term term, int requiredHours, int earnedHours, bool boardException) =>
+            term == Term.Summer || boardException ? 0 : Math.Max(0, Math.Min(MinimumHours, requiredHours - earnedHours));
 
         /// <summary>
         /// Maximum credit hours for a semester from the cumulative GPA (null = no GPA yet).
@@ -191,6 +208,92 @@ namespace CHS.BLL.Policies
 
         public static bool EligibleForFinalChance(int earnedHours, int requiredHours) =>
             requiredHours > 0 && earnedHours >= requiredHours * FinalChanceHoursShare;
+    }
+
+    /// <summary>Bylaw art. 28: the overall rating from the cumulative GPA (each semester and at graduation).</summary>
+    public static class RatingPolicy
+    {
+        public static string Of(decimal cumulativeGpa) => cumulativeGpa switch
+        {
+            >= 3.5m => "Excellent",
+            >= 3m => "VeryGood",
+            >= 2.5m => "Good",
+            >= 2m => "Pass",
+            >= 1m => "Weak",
+            _ => "VeryWeak"
+        };
+
+        public static string Display(string rating) => rating switch
+        {
+            "VeryGood" => "Very good",
+            "VeryWeak" => "Very weak",
+            _ => rating
+        };
+    }
+
+    /// <summary>Bylaw art. 8 and 20: how long a student may study.</summary>
+    public static class StudyPeriodPolicy
+    {
+        /// <summary>Most regular (Fall and Spring) semesters, not counting approved suspensions: 10 years.</summary>
+        public const int MaximumRegularSemesters = 20;
+
+        /// <summary>Fewest regular semesters of study before graduating.</summary>
+        public const int MinimumRegularSemesters = 7;
+
+        /// <summary>Most regular semesters (4 years) for honours (art. 12).</summary>
+        public const int HonoursRegularSemesters = 8;
+
+        /// <summary>The first day counted for a student admitted in this year (the Fall semester starts the academic year).</summary>
+        public static DateOnly AdmissionStart(int admissionYear) => new(admissionYear, 8, 1);
+    }
+
+    /// <summary>Bylaw art. 17: Incomplete (I) for a final exam missed with an accepted excuse.</summary>
+    public static class IncompletePolicy
+    {
+        /// <summary>The excuse must reach the institute within 2 days of the exam.</summary>
+        public const int ExcuseDays = 2;
+
+        /// <summary>At least 60% of the coursework marks are needed for I; otherwise the course becomes W.</summary>
+        public const decimal CourseworkShare = 0.6m;
+
+        /// <summary>Most incompletes in one semester.</summary>
+        public const int MaximumPerSemester = 2;
+
+        /// <summary>The academic year a semester belongs to, by the year it starts in (Fall 2025, Spring 2026 → 2025).</summary>
+        public static int AcademicYear(Term term, int year) => term == Term.Fall ? year : year - 1;
+
+        /// <summary>The make-up final must be sat in the same or the next academic year: until 31 July two years on.</summary>
+        public static DateOnly Deadline(Term term, int year) => new(AcademicYear(term, year) + 2, 7, 31);
+    }
+
+    /// <summary>Bylaw art. 2: no transfer for a student who has 75% or more of the graduation hours.</summary>
+    public static class TransferPolicy
+    {
+        public const decimal MaximumHoursShare = 0.75m;
+
+        public static bool Allowed(int hoursPassed, int requiredHours) => hoursPassed < requiredHours * MaximumHoursShare;
+
+        /// <summary>Most changes of program while at the institute (art. 3).</summary>
+        public const int MaximumProgramChanges = 2;
+    }
+
+    /// <summary>Bylaw art. 7 and 26: hybrid teaching and exam length.</summary>
+    public static class TeachingPolicy
+    {
+        public const int MinimumFaceToFacePercent = 60;
+        public const int MaximumFaceToFacePercent = 70;
+
+        /// <summary>Every final exam lasts 2 hours.</summary>
+        public static readonly TimeSpan ExamLength = TimeSpan.FromHours(2);
+
+        public static bool ExamsClash(DateTimeOffset a, DateTimeOffset b) => a < b + ExamLength && b < a + ExamLength;
+    }
+
+    /// <summary>Bylaw art. 12: honours for a graduate.</summary>
+    public static class HonoursPolicy
+    {
+        /// <summary>"Very good" or above in the courses of every level: a GPA of at least 3.0 in each level.</summary>
+        public const decimal MinimumLevelGpa = 3.0m;
     }
 
     /// <summary>Bylaw art. 19: grade caps and limits for retaking a course.</summary>

@@ -36,6 +36,7 @@ namespace CHS.Tests
             builder.UseSetting("SeedAdmin:Password", Password);
             builder.UseSetting("Academic:RequireAdvisorApproval", "false");
             builder.UseSetting("Outbox:Enabled", "false");
+            builder.UseSetting("Jobs:ExpireIncompletes", "false");
             builder.UseSetting("Https:Redirect", "false");
             builder.UseSetting("Swagger:Enabled", "true");
             builder.UseSetting("Logs:ApiKey", LogsKey);

@@ -54,7 +54,8 @@ namespace CHS.BLL.Services
         private sealed record Problem(ProblemKind Kind, string Message);
 
         private sealed record SectionInfo(int Id, int CourseId, string CourseCode, int CreditHours, bool CourseActive,
-            int Capacity, int EnrolledCount, List<TimeBlock> Blocks, List<(int CourseId, string Code, RequisiteType Type)> Requisites);
+            int Capacity, int EnrolledCount, List<TimeBlock> Blocks, List<(int CourseId, string Code, RequisiteType Type)> Requisites,
+            bool IsCancelled = false, int? MinimumEarnedHours = null, DateTimeOffset? FinalExamAt = null);
 
         private sealed class StudentContext
         {
@@ -63,7 +64,7 @@ namespace CHS.BLL.Services
             public required DateOnly Today { get; init; }
             public required HashSet<int> PassedCourseIds { get; init; }
             public required HashSet<int> AttemptedCourseIds { get; init; }
-            public required List<(int SectionId, int CourseId, int Hours, string Code, List<TimeBlock> Blocks)> Active { get; init; }
+            public required List<(int SectionId, int CourseId, int Hours, string Code, List<TimeBlock> Blocks, DateTimeOffset? FinalExamAt)> Active { get; init; }
             public required List<string> BlockingHolds { get; init; }
             public required int MaximumHours { get; init; }
 
@@ -82,6 +83,16 @@ namespace CHS.BLL.Services
             public required HashSet<(int CourseId, int RequiredCourseId)> Waivers { get; init; }
 
             public required bool Suspended { get; init; }
+
+            /// <summary>Art. 11: warned for not registering in this semester's first two weeks, so no registration this semester.</summary>
+            public required bool NotRegisteredWarning { get; init; }
+
+            /// <summary>Art. 2: the "Math 2" course a science-track student must pass before level 2 courses (null when none).</summary>
+            public required int? ScienceTrackMathCourseId { get; init; }
+            public required string? ScienceTrackMathCode { get; init; }
+
+            /// <summary>Art. 13: the fewest hours the student must hold this semester.</summary>
+            public required int MinimumHours { get; init; }
 
             /// <summary>Hours of improvement retakes (courses already passed with 2 points or more), taken or in progress.</summary>
             public required int ImprovementHours { get; init; }
@@ -112,6 +123,7 @@ namespace CHS.BLL.Services
                     e.Section!.CourseId,
                     e.Section.Course!.CreditHours,
                     e.Section.Course.Code,
+                    e.Section.FinalExamAt,
                     Meetings = e.Section.Meetings.Select(m => new { m.Day, m.StartTime, m.EndTime }).ToList()
                 })
                 .ToListAsync(ct);
@@ -129,6 +141,13 @@ namespace CHS.BLL.Services
                 .Select(w => new { w.CourseId, w.RequiredCourseId }).ToListAsync(ct))
                 .Select(w => (w.CourseId, w.RequiredCourseId)).ToHashSet();
             var suspended = await db.StudentSuspensions.AnyAsync(x => x.StudentId == studentId && x.SemesterId == semesterId, ct);
+            var notRegistered = await db.NonRegistrationWarnings.AnyAsync(w => w.StudentId == studentId && w.SemesterId == semesterId, ct);
+            var exception = await db.MinimumLoadExceptions.AnyAsync(x => x.StudentId == studentId && x.SemesterId == semesterId, ct);
+            var transferred = await db.TransferCredits.Where(t => t.StudentId == studentId).Select(t => t.CourseId).ToListAsync(ct);
+            var math = student.SecondaryTrack == SecondaryTrack.Science
+                ? await db.Programs.Where(p => p.Id == student.ProgramId && p.ScienceTrackMathCourseId != null)
+                    .Select(p => new { Id = p.ScienceTrackMathCourseId!.Value, p.ScienceTrackMathCourse!.Code }).FirstOrDefaultAsync(ct)
+                : null;
 
             var history = completed.Where(c => c.Letter != null).GroupBy(c => c.CourseId)
                 .ToDictionary(g => g.Key, g => g.Select(c => (c.Letter!.Value, c.GradePoints ?? 0m)).ToList());
@@ -156,7 +175,7 @@ namespace CHS.BLL.Services
                 Student = student,
                 Semester = semester,
                 Today = options.Today(clock),
-                PassedCourseIds = completed.Where(c => GradingPolicy.IsPassing(c.Letter)).Select(c => c.CourseId).ToHashSet(),
+                PassedCourseIds = completed.Where(c => GradingPolicy.IsPassing(c.Letter)).Select(c => c.CourseId).Concat(transferred).ToHashSet(),
                 AttemptedCourseIds = completed.Select(c => c.CourseId).ToHashSet(),
                 CumulativeGpa = gpa,
                 Level = LevelPolicy.For(student.EarnedCreditHours),
@@ -166,8 +185,12 @@ namespace CHS.BLL.Services
                 Waivers = waivers,
                 Suspended = suspended,
                 ImprovementHours = improvementHours,
+                NotRegisteredWarning = notRegistered,
+                ScienceTrackMathCourseId = math?.Id,
+                ScienceTrackMathCode = math?.Code,
+                MinimumHours = CreditHourPolicy.MinimumHoursFor(semester.Term, requiredHours, student.EarnedCreditHours, exception),
                 Active = active.Select(a => (a.SectionId, a.CourseId, a.CreditHours, a.Code,
-                    a.Meetings.Select(m => new TimeBlock(m.Day, m.StartTime, m.EndTime)).ToList())).ToList(),
+                    a.Meetings.Select(m => new TimeBlock(m.Day, m.StartTime, m.EndTime)).ToList(), a.FinalExamAt)).ToList(),
                 BlockingHolds = holds,
                 MaximumHours = CreditHourPolicy.MaximumHours(gpa, semester.Term,
                     graduating: CreditHourPolicy.IsGraduating(requiredHours, student.EarnedCreditHours))
@@ -186,6 +209,9 @@ namespace CHS.BLL.Services
                     s.Course.IsActive,
                     s.Capacity,
                     s.EnrolledCount,
+                    s.IsCancelled,
+                    s.Course.MinimumEarnedHours,
+                    s.FinalExamAt,
                     Meetings = s.Meetings.Select(m => new { m.Day, m.StartTime, m.EndTime }).ToList(),
                     Requisites = s.Course.Requisites.Select(r => new { r.RequiredCourseId, r.RequiredCourse!.Code, r.Type }).ToList()
                 })
@@ -193,7 +219,7 @@ namespace CHS.BLL.Services
 
             return rows.Select(r => new SectionInfo(r.Id, r.CourseId, r.Code, r.CreditHours, r.IsActive, r.Capacity, r.EnrolledCount,
                 r.Meetings.Select(m => new TimeBlock(m.Day, m.StartTime, m.EndTime)).ToList(),
-                r.Requisites.Select(q => (q.RequiredCourseId, q.Code, q.Type)).ToList())).ToList();
+                r.Requisites.Select(q => (q.RequiredCourseId, q.Code, q.Type)).ToList(), r.IsCancelled, r.MinimumEarnedHours, r.FinalExamAt)).ToList();
         }
 
         /// <summary>Every reason the student cannot take this section now. Empty means they can.</summary>
@@ -207,6 +233,11 @@ namespace CHS.BLL.Services
                 problems.Add(new(ProblemKind.Blocked, $"Registration hold - {hold}"));
             if (c.Suspended)
                 problems.Add(new(ProblemKind.Blocked, $"Your enrollment is suspended for {c.Semester.Name}."));
+            if (c.NotRegisteredWarning)
+                problems.Add(new(ProblemKind.Blocked,
+                    $"You didn't register in the first two weeks of {c.Semester.Name}, so you can't register this semester. If you have an excuse, ask the registrar."));
+            if (s.IsCancelled)
+                problems.Add(new(ProblemKind.Blocked, $"This section of {s.CourseCode} was cancelled: too few students registered."));
             if (!c.RegistrationOpen)
                 problems.Add(new(ProblemKind.Blocked,
                     $"Registration for {c.Semester.Name} is open from {c.Semester.RegistrationStart:yyyy-MM-dd} to {c.Semester.RegistrationEnd:yyyy-MM-dd}."));
@@ -232,6 +263,23 @@ namespace CHS.BLL.Services
                         : type == RequisiteType.Prerequisite ? $"Prerequisite {code} must be passed first."
                         : $"Corequisite {code} must be passed or taken this semester."));
             }
+
+            if (s.MinimumEarnedHours is int needed && c.Student.EarnedCreditHours < needed)
+                problems.Add(new(ProblemKind.Requirement,
+                    $"{s.CourseCode} needs {needed} credit hours passed; you have passed {c.Student.EarnedCreditHours}."));
+
+            // Art. 2: science-track students pass "Math 2" before any level 2 (or higher) course.
+            if (c.ScienceTrackMathCourseId is int mathId && s.CourseId != mathId && !c.PassedCourseIds.Contains(mathId))
+            {
+                c.PlanLevels.TryGetValue(s.CourseId, out var planLevel);
+                if (LevelPolicy.OfCourse(s.CourseCode, planLevel) >= 2)
+                    problems.Add(new(ProblemKind.Requirement,
+                        $"Students from the science track must pass {c.ScienceTrackMathCode} before level 2 courses."));
+            }
+
+            if (s.FinalExamAt is DateTimeOffset exam &&
+                c.Active.FirstOrDefault(a => a.FinalExamAt is DateTimeOffset other && TeachingPolicy.ExamsClash(exam, other)) is { Code: not null } examClash)
+                problems.Add(new(ProblemKind.Requirement, $"Final exam clashes with the final exam of {examClash.Code}."));
 
             if (c.RegisteredHours + s.CreditHours > c.MaximumHours)
                 problems.Add(new(ProblemKind.Requirement,
@@ -327,7 +375,8 @@ namespace CHS.BLL.Services
                 .OrderBy(e => e.Section!.Course!.Code)).ToListAsync(ct)).Select(WithDisplayLetter).ToList();
 
             return Result<RegistrationSummaryDto>.Ok(new RegistrationSummaryDto(studentId, semesterId, context.Semester.Name,
-                context.MaximumHours, context.RegisteredHours, context.RegistrationOpen, context.BlockingHolds, enrollments));
+                context.MaximumHours, context.RegisteredHours, context.RegistrationOpen, context.BlockingHolds, enrollments,
+                context.MinimumHours, context.RegisteredHours < context.MinimumHours, context.NotRegisteredWarning));
         }
 
         public async Task<Result<IReadOnlyList<AvailableSectionDto>>> GetAvailableSectionsAsync(int studentId, int semesterId, CancellationToken ct = default)
@@ -336,7 +385,7 @@ namespace CHS.BLL.Services
             if (context == null)
                 return Result<IReadOnlyList<AvailableSectionDto>>.NotFound("Student or semester not found.");
 
-            var sectionQuery = db.Sections.Where(s => s.SemesterId == semesterId && s.Course!.IsActive);
+            var sectionQuery = db.Sections.Where(s => s.SemesterId == semesterId && s.Course!.IsActive && !s.IsCancelled);
             var infos = (await LoadSectionsAsync(sectionQuery, ct)).ToDictionary(s => s.Id);
             var dtos = await SchedulingService.SectionProjection(sectionQuery.AsNoTracking().OrderBy(s => s.Course!.Code).ThenBy(s => s.Code)).ToListAsync(ct);
 
@@ -472,15 +521,19 @@ namespace CHS.BLL.Services
             else if (today <= semester.WithdrawDeadline)
             {
                 // Bylaw art. 14: a withdrawal can't take the student below the minimum load of a regular semester.
-                if (semester.Term != Term.Summer)
+                var student = await db.Students.Where(s => s.Id == studentId)
+                    .Select(s => new { s.EarnedCreditHours, s.Program!.RequiredCreditHours }).FirstAsync(ct);
+                var exception = await db.MinimumLoadExceptions.AnyAsync(x => x.StudentId == studentId && x.SemesterId == semester.Id, ct);
+                var minimum = CreditHourPolicy.MinimumHoursFor(semester.Term, student.RequiredCreditHours, student.EarnedCreditHours, exception);
+                if (minimum > 0)
                 {
                     var registeredHours = await db.Enrollments
                         .Where(e => e.StudentId == studentId && e.Section!.SemesterId == semester.Id && e.Status == EnrollmentStatus.Registered)
                         .SumAsync(e => e.Section!.Course!.CreditHours, ct);
                     var after = registeredHours - enrollment.Section.Course!.CreditHours;
-                    if (after < CreditHourPolicy.MinimumHours)
+                    if (after < minimum)
                         return Result<EnrollmentDto>.Invalid(
-                            $"Withdrawing would leave you with {after} credit hours; the minimum is {CreditHourPolicy.MinimumHours}. Ask the registrar if the board allows an exception.");
+                            $"Withdrawing would leave you with {after} credit hours; the minimum is {minimum}. Ask the registrar if the board allows an exception.");
                 }
                 enrollment.Status = EnrollmentStatus.Withdrawn;
                 enrollment.Letter = LetterGrade.W;

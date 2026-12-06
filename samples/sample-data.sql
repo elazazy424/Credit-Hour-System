@@ -95,6 +95,10 @@ INSERT dbo.Courses (Id, Code, Title, Description, CreditHours, IsActive, HasPrac
  (10, N'CSE361',  N'Web Development',                 N'HTTP, REST APIs, front-end basics.',            3, 1, 1, 1),
  (11, N'HUM101',  N'Technical Writing',               N'Reports, documentation, presentations.',        2, 1, 0, 1),
  (12, N'CSE390',  N'Legacy Systems',                  N'No longer offered.',                            3, 0, 0, 1);
+-- Bylaw arts. 21 and 22: summer training (pass/fail, 4 hours, after 66 hours) and the graduation project (after 70% of the hours).
+INSERT dbo.Courses (Id, Code, Title, Description, CreditHours, IsActive, HasPracticalExam, DepartmentId, IsPassFail, MinimumEarnedHours) VALUES
+ (13, N'CSE399',  N'Summer Training',                 N'Field training, graded pass/fail.',             4, 1, 0, 1, 1, 66),
+ (14, N'CSE499',  N'Graduation Project',              N'Final-year project.',                           3, 1, 0, 1, 0, 96);
 SET IDENTITY_INSERT dbo.Courses OFF;
 
 /* ---------------------------------------------------------------- CourseRequisites (CSE351 has two prerequisites) */
@@ -115,6 +119,7 @@ INSERT dbo.StudyPlanCourses (ProgramId, CourseId, Category, RecommendedLevel) VA
  (1,  2, N'Mandatory', 1), (1,  4, N'Mandatory', 1), (1,  5, N'Mandatory', 1),
  (1,  6, N'Mandatory', 2), (1,  7, N'Mandatory', 2), (1,  9, N'Mandatory', 2),
  (1,  8, N'Elective',  3), (1, 10, N'Elective',  3),
+ (1, 13, N'Mandatory', 3), (1, 14, N'Mandatory', 4),
  (2,  1, N'Mandatory', 1), (2,  2, N'Mandatory', 1), (2,  9, N'Mandatory', 2),
  (2,  3, N'Elective',  1);
 
@@ -174,6 +179,13 @@ INSERT dbo.Sections (Id, CourseId, SemesterId, Code, Capacity, EnrolledCount, Gr
  (17,  6, 4, N'01', 40, 0, N'NotEntered'),
  (18,  1, 4, N'01', 60, 0, N'NotEntered');
 SET IDENTITY_INSERT dbo.Sections OFF;
+
+/* Bylaw arts. 2, 7, 8 and 26: CS science-track students pass MTH102 before level 2 courses; Spring 2027 sections
+   need at least 10 students, CSE351 is hybrid (60% face to face) and its final is online. */
+UPDATE dbo.Programs SET ScienceTrackMathCourseId = 2 WHERE Id = 1;
+UPDATE dbo.Sections SET MinimumEnrollment = 10 WHERE SemesterId = 4;
+UPDATE dbo.Sections SET DeliveryMode = N'Hybrid', FaceToFacePercent = 60,
+    FinalExamAt = '2027-06-01T09:00:00+02:00', FinalExamOnline = 1 WHERE Id = 12;
 
 /* ---------------------------------------------------------------- SectionMeetings (Day: 0 = Sunday ... 6 = Saturday). No room/instructor clashes. */
 SET IDENTITY_INSERT dbo.SectionMeetings ON;

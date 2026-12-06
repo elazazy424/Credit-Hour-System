@@ -19,7 +19,8 @@ namespace CHS.BLL.Dtos
     public sealed record AvailableSectionDto(SectionDto Section, bool CanEnroll, IReadOnlyList<string> Reasons);
 
     public sealed record RegistrationSummaryDto(int StudentId, int SemesterId, string SemesterName, int MaximumHours,
-        int RegisteredHours, bool RegistrationOpen, IReadOnlyList<string> ActiveHolds, IReadOnlyList<EnrollmentDto> Enrollments);
+        int RegisteredHours, bool RegistrationOpen, IReadOnlyList<string> ActiveHolds, IReadOnlyList<EnrollmentDto> Enrollments,
+        int MinimumHours, bool BelowMinimum, bool NotRegisteredWarning);
 
     public sealed class AdvisorDecisionRequest
     {

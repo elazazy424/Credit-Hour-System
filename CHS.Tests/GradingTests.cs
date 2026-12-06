@@ -314,11 +314,34 @@ namespace CHS.Tests
         public async Task DegreeAudit_AllDone_IsEligible()
         {
             var student = u.AddStudent("S1");
+            // Bylaw art. 20: at least 7 regular semesters of study.
+            var semesters = new[]
+            {
+                u.AddSemester(Term.Fall, 2023), u.AddSemester(Term.Spring, 2024), u.AddSemester(Term.Fall, 2024),
+                u.AddSemester(Term.Spring, 2025), u.AddSemester(Term.Fall, 2025), u.SpringId, u.FallId
+            };
+            var courses = new[] { u.Math1, u.Prog1, u.Physics, u.Art, u.Math2, u.Prog2, u.Prog2Lab };
+            for (var i = 0; i < courses.Length; i++)
+                u.AddCompleted(student, courses[i], LetterGrade.B, 3.0m, semesters[i]);
+            await RecalculateAsync(student);
+
+            var audit = (await u.Service<IAcademicRecordService>().GetDegreeAuditAsync(student)).Value!;
+            Assert.True(audit.EligibleToGraduate, string.Join(" ", audit.OutstandingRequirements));
+            Assert.Equal(7, audit.RegularSemestersStudied);
+            Assert.Equal("VeryGood", audit.Rating);
+        }
+
+        [Fact]
+        public async Task DegreeAudit_FewerThanSevenSemesters_IsNotEligible()
+        {
+            var student = u.AddStudent("S1");
             foreach (var course in new[] { u.Math1, u.Prog1, u.Physics, u.Art })
                 u.AddCompleted(student, course, LetterGrade.B, 3.0m);
             await RecalculateAsync(student);
 
-            Assert.True((await u.Service<IAcademicRecordService>().GetDegreeAuditAsync(student)).Value!.EligibleToGraduate);
+            var audit = (await u.Service<IAcademicRecordService>().GetDegreeAuditAsync(student)).Value!;
+            Assert.False(audit.EligibleToGraduate);
+            Assert.Contains(audit.OutstandingRequirements, r => r.Contains("Regular semesters of study: 1 of at least 7"));
         }
 
         private async Task RecalculateAsync(int studentId)

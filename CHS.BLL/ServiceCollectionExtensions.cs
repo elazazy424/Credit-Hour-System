@@ -29,6 +29,7 @@ namespace CHS.BLL
             services.AddScoped<IAcademicRecordService, AcademicRecordService>();
             services.AddScoped<IGradingService, GradingService>();
             services.AddScoped<IAcademicActionsService, AcademicActionsService>();
+            services.AddScoped<IRegistrarService, RegistrarService>();
             services.AddScoped<IImportService, ImportService>();
             services.AddScoped<IDocumentService, DocumentService>();
             services.AddScoped<IAccountService, AccountService>();

@@ -171,7 +171,8 @@ namespace CHS.BLL.Services
         #region Programs
         private IQueryable<ProgramDto> ProgramQuery(Expression<Func<AcademicProgram, bool>> filter) =>
             db.Programs.AsNoTracking().Where(filter).OrderBy(p => p.Name).Select(p => new ProgramDto(p.Id, p.Code, p.Name, p.DepartmentId, p.Department!.Name,
-                p.RequiredCreditHours, p.RequiredElectiveHours, p.MinimumGraduationGpa));
+                p.RequiredCreditHours, p.RequiredElectiveHours, p.MinimumGraduationGpa,
+                p.ScienceTrackMathCourseId, p.ScienceTrackMathCourse != null ? p.ScienceTrackMathCourse.Code : null));
 
         public async Task<IReadOnlyList<ProgramDto>> GetProgramsAsync(int? departmentId, CancellationToken ct = default) =>
             await ProgramQuery(p => departmentId == null || p.DepartmentId == departmentId).ToListAsync(ct);
@@ -217,6 +218,8 @@ namespace CHS.BLL.Services
                 return Result.NotFound("Department not found.");
             if (request.RequiredElectiveHours > request.RequiredCreditHours)
                 return Result.Invalid("Elective hours cannot exceed the total required hours.");
+            if (request.ScienceTrackMathCourseId != null && !await db.Courses.AnyAsync(c => c.Id == request.ScienceTrackMathCourseId, ct))
+                return Result.NotFound("The science-track math course was not found.");
 
             program.Code = code;
             program.Name = request.Name.Trim();
@@ -224,6 +227,7 @@ namespace CHS.BLL.Services
             program.RequiredCreditHours = request.RequiredCreditHours;
             program.RequiredElectiveHours = request.RequiredElectiveHours;
             program.MinimumGraduationGpa = request.MinimumGraduationGpa;
+            program.ScienceTrackMathCourseId = request.ScienceTrackMathCourseId;
             return null;
         }
 
@@ -288,7 +292,8 @@ namespace CHS.BLL.Services
         private IQueryable<CourseDto> CourseQuery(IQueryable<Course> source) =>
             source.AsNoTracking().Select(c => new CourseDto(c.Id, c.Code, c.Title, c.Description, c.CreditHours, c.IsActive,
                 c.HasPracticalExam, c.DepartmentId, c.Department!.Name,
-                c.Requisites.Select(r => new RequisiteDto(r.RequiredCourseId, r.RequiredCourse!.Code, r.RequiredCourse.Title, r.Type)).ToList()));
+                c.Requisites.Select(r => new RequisiteDto(r.RequiredCourseId, r.RequiredCourse!.Code, r.RequiredCourse.Title, r.Type)).ToList(),
+                c.IsPassFail, c.MinimumEarnedHours));
 
         public Task<PagedResult<CourseDto>> GetCoursesAsync(CourseQuery query, PageRequest page, CancellationToken ct = default)
         {
@@ -348,6 +353,9 @@ namespace CHS.BLL.Services
             if (id != null && course.CreditHours != request.CreditHours &&
                 await db.Enrollments.AnyAsync(e => e.Section!.CourseId == id && e.Status == EnrollmentStatus.Completed, ct))
                 return Result.Conflict("Credit hours cannot change after grades have been published for this course; create a new course instead.");
+            if (id != null && course.IsPassFail != request.IsPassFail &&
+                await db.Sections.AnyAsync(s => s.CourseId == id && s.GradeStatus != GradeStatus.NotEntered, ct))
+                return Result.Conflict("Grades were already entered for this course, so it can't switch between pass/fail and letter grades.");
             if (id != null && course.HasPracticalExam != request.HasPracticalExam &&
                 await db.Sections.AnyAsync(s => s.CourseId == id && s.GradeStatus != GradeStatus.NotEntered && s.GradeStatus != GradeStatus.Published, ct))
                 return Result.Conflict("Marks are being entered for this course; finish or clear them before changing whether it has a practical exam.");
@@ -359,6 +367,8 @@ namespace CHS.BLL.Services
             course.DepartmentId = request.DepartmentId;
             course.IsActive = request.IsActive;
             course.HasPracticalExam = request.HasPracticalExam;
+            course.IsPassFail = request.IsPassFail;
+            course.MinimumEarnedHours = request.MinimumEarnedHours;
             return null;
         }
 

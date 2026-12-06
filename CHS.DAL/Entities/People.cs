@@ -24,6 +24,14 @@ namespace CHS.DAL.Entities
         public int AdmissionYear { get; set; }
         public StudentStatus Status { get; set; } = StudentStatus.Active;
 
+        public SecondaryTrack SecondaryTrack { get; set; } = SecondaryTrack.Mathematics;
+
+        /// <summary>An auditing student takes courses without working toward a degree (bylaw art. 1).</summary>
+        public bool IsAuditor { get; set; }
+
+        /// <summary>Times the student moved to another program; at most 2 (bylaw art. 3).</summary>
+        public int ProgramChanges { get; set; }
+
         /// <summary>Cached values, recalculated when grades are published.</summary>
         public decimal CumulativeGpa { get; set; }
         public int EarnedCreditHours { get; set; }
@@ -46,6 +54,9 @@ namespace CHS.DAL.Entities
         public ICollection<StudentSemesterRecord> SemesterRecords { get; set; } = new List<StudentSemesterRecord>();
         public ICollection<PrerequisiteWaiver> PrerequisiteWaivers { get; set; } = new List<PrerequisiteWaiver>();
         public ICollection<StudentSuspension> Suspensions { get; set; } = new List<StudentSuspension>();
+        public ICollection<TransferCredit> TransferCredits { get; set; } = new List<TransferCredit>();
+        public ICollection<NonRegistrationWarning> NonRegistrationWarnings { get; set; } = new List<NonRegistrationWarning>();
+        public ICollection<MinimumLoadException> MinimumLoadExceptions { get; set; } = new List<MinimumLoadException>();
     }
 
     public class Instructor

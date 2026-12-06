@@ -158,22 +158,20 @@ namespace CHS.BLL.Services
                 return Result<GradeEntryDto>.Conflict("The grades are with the department head; return them to draft first.");
 
             e.AbsenceExcused = true;
-            GradingService.Calculate(e, e.Section.Course!.HasPracticalExam);
+            GradingService.Calculate(e, e.Section.Course!);
             audit.Reason = request.Reason.Trim();
 
             await using var transaction = await db.Database.BeginTransactionAsync(ct);
             await db.SaveChangesAsync(ct);
             if (e.Status == EnrollmentStatus.Completed)
                 await records.RecalculateAsync(e.StudentId, ct);
-            await notifications.NotifyStudentAsync(e.StudentId, $"Absence excuse accepted: {e.Section.Course.Code}",
+            await notifications.NotifyStudentAsync(e.StudentId, $"Absence excuse accepted: {e.Section!.Course!.Code}",
                 $"Your excuse was accepted. {e.Section.Course.Code} is recorded as Incomplete (I) and does not affect your GPA.", ct);
             await db.SaveChangesAsync(ct);
             await transaction.CommitAsync(ct);
 
             var absences = await db.AttendanceRecords.CountAsync(a => a.EnrollmentId == e.Id, ct);
-            return Result<GradeEntryDto>.Ok(new GradeEntryDto(e.Id, e.StudentId, e.Student!.StudentNumber, e.Student.FullName,
-                e.Midterm, e.Coursework, e.PracticalExam, e.Final, e.Total, GradingPolicy.Display(e.Letter), e.GradePoints, absences,
-                e.ExamBarred, e.AbsenceExcused, e.GradeCap == null ? null : GradingPolicy.Display(e.GradeCap)));
+            return Result<GradeEntryDto>.Ok(GradingService.Entry(e, e.Student!.StudentNumber, e.Student.FullName, absences));
         }
         #endregion
 

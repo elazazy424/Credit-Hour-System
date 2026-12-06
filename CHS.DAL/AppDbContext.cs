@@ -35,6 +35,9 @@ namespace CHS.DAL
         public DbSet<Hold> Holds => Set<Hold>();
         public DbSet<PrerequisiteWaiver> PrerequisiteWaivers => Set<PrerequisiteWaiver>();
         public DbSet<StudentSuspension> StudentSuspensions => Set<StudentSuspension>();
+        public DbSet<TransferCredit> TransferCredits => Set<TransferCredit>();
+        public DbSet<NonRegistrationWarning> NonRegistrationWarnings => Set<NonRegistrationWarning>();
+        public DbSet<MinimumLoadException> MinimumLoadExceptions => Set<MinimumLoadException>();
         public DbSet<AuditEntry> AuditEntries => Set<AuditEntry>();
         public DbSet<Notification> Notifications => Set<Notification>();
         public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
@@ -80,6 +83,7 @@ namespace CHS.DAL
                 e.Property(p => p.MinimumGraduationGpa).HasPrecision(3, 2);
                 e.HasIndex(p => p.Code).IsUnique();
                 e.HasOne(p => p.Department).WithMany(d => d.Programs).HasForeignKey(p => p.DepartmentId);
+                e.HasOne(p => p.ScienceTrackMathCourse).WithMany().HasForeignKey(p => p.ScienceTrackMathCourseId).OnDelete(DeleteBehavior.Restrict);
             });
 
             builder.Entity<StudyPlanCourse>(e =>
@@ -127,6 +131,7 @@ namespace CHS.DAL
             {
                 e.Property(s => s.Code).HasMaxLength(10).IsRequired();
                 e.Property(s => s.GradeStatus).HasConversion<string>().HasMaxLength(20);
+                e.Property(s => s.DeliveryMode).HasConversion<string>().HasMaxLength(20);
                 e.Property(s => s.RowVersion).IsRowVersion();
                 e.HasIndex(s => new { s.CourseId, s.SemesterId, s.Code }).IsUnique();
                 e.HasIndex(s => s.SemesterId);
@@ -156,6 +161,7 @@ namespace CHS.DAL
                 e.Property(s => s.Phone).HasMaxLength(30);
                 e.Property(s => s.Status).HasConversion<string>().HasMaxLength(20);
                 e.Property(s => s.Standing).HasConversion<string>().HasMaxLength(20);
+                e.Property(s => s.SecondaryTrack).HasConversion<string>().HasMaxLength(20);
                 e.Property(s => s.CumulativeGpa).HasPrecision(4, 2);
                 e.HasIndex(s => s.StudentNumber).IsUnique();
                 e.HasIndex(s => s.Email).IsUnique();
@@ -175,6 +181,33 @@ namespace CHS.DAL
                 e.HasOne(w => w.RequiredCourse).WithMany().HasForeignKey(w => w.RequiredCourseId).OnDelete(DeleteBehavior.Restrict);
             });
 
+            builder.Entity<TransferCredit>(e =>
+            {
+                e.Property(x => x.Institution).HasMaxLength(200).IsRequired();
+                e.Property(x => x.OriginalCourse).HasMaxLength(200).IsRequired();
+                e.Property(x => x.Mark).HasPrecision(5, 2);
+                e.Property(x => x.Letter).HasConversion<string>().HasMaxLength(10);
+                e.Property(x => x.Reason).HasMaxLength(500).IsRequired();
+                e.Property(x => x.ApprovedBy).HasMaxLength(256);
+                e.HasIndex(x => new { x.StudentId, x.CourseId }).IsUnique();
+                e.HasOne(x => x.Student).WithMany(s => s.TransferCredits).HasForeignKey(x => x.StudentId).OnDelete(DeleteBehavior.Cascade);
+                e.HasOne(x => x.Course).WithMany().HasForeignKey(x => x.CourseId).OnDelete(DeleteBehavior.Restrict);
+            });
+            builder.Entity<NonRegistrationWarning>(e =>
+            {
+                e.Property(x => x.IssuedBy).HasMaxLength(256);
+                e.HasIndex(x => new { x.StudentId, x.SemesterId }).IsUnique();
+                e.HasOne(x => x.Student).WithMany(s => s.NonRegistrationWarnings).HasForeignKey(x => x.StudentId).OnDelete(DeleteBehavior.Cascade);
+                e.HasOne(x => x.Semester).WithMany().HasForeignKey(x => x.SemesterId).OnDelete(DeleteBehavior.Restrict);
+            });
+            builder.Entity<MinimumLoadException>(e =>
+            {
+                e.Property(x => x.Reason).HasMaxLength(500).IsRequired();
+                e.Property(x => x.ApprovedBy).HasMaxLength(256);
+                e.HasIndex(x => new { x.StudentId, x.SemesterId }).IsUnique();
+                e.HasOne(x => x.Student).WithMany(s => s.MinimumLoadExceptions).HasForeignKey(x => x.StudentId).OnDelete(DeleteBehavior.Cascade);
+                e.HasOne(x => x.Semester).WithMany().HasForeignKey(x => x.SemesterId).OnDelete(DeleteBehavior.Restrict);
+            });
             builder.Entity<StudentSuspension>(e =>
             {
                 e.Property(x => x.Reason).HasMaxLength(500).IsRequired();

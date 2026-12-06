@@ -1,3 +1,4 @@
+using CHS.BLL.Policies;
 using CHS.BLL.Common;
 using CHS.BLL.Dtos;
 using Microsoft.Extensions.Options;
@@ -58,6 +59,11 @@ namespace CHS.BLL.Services
                     foreach (var semester in transcript.Semesters)
                     {
                         column.Item().PaddingTop(6).Text(semester.SemesterName).FontSize(12).SemiBold();
+                        if (semester.NotRegistered)
+                        {
+                            column.Item().Text("Not registered: academic warning (art. 11).").Italic();
+                            continue;
+                        }
                         column.Item().Table(table =>
                         {
                             table.ColumnsDefinition(c =>
@@ -83,15 +89,22 @@ namespace CHS.BLL.Services
                             }
                         });
                         column.Item().AlignRight().Text(
-                            $"Semester GPA {semester.SemesterGpa:0.00}   Cumulative GPA {semester.CumulativeGpa:0.00}   Standing {semester.Standing}");
+                            $"Semester GPA {semester.SemesterGpa:0.00}   Cumulative GPA {semester.CumulativeGpa:0.00} ({RatingPolicy.Display(semester.Rating)})   Standing {semester.Standing}");
+                    }
+
+                    if (transcript.TransferCredits.Count > 0)
+                    {
+                        column.Item().PaddingTop(6).Text("Transferred courses").FontSize(12).SemiBold();
+                        foreach (var transfer in transcript.TransferCredits)
+                            column.Item().Text($"{transfer.CourseCode}  {transfer.CourseTitle}  {transfer.CreditHours} h  {transfer.Letter}  (from {transfer.OriginalCourse}, {transfer.Institution})");
                     }
 
                     column.Item().PaddingTop(10).BorderTop(1).PaddingTop(6).Text(t =>
                     {
-                        t.Line($"Cumulative GPA: {transcript.CumulativeGpa:0.00}").SemiBold();
+                        t.Line($"Cumulative GPA: {transcript.CumulativeGpa:0.00} - rating: {RatingPolicy.Display(transcript.Rating)}").SemiBold();
                         t.Line($"Earned credit hours: {transcript.EarnedCreditHours}");
                         t.Line($"Academic standing: {transcript.Standing}");
-                        t.Line("* Not counted in the cumulative GPA (replaced by a better attempt, or W).").FontSize(8);
+                        t.Line("* Not counted in the cumulative GPA (replaced by a better attempt, W, I, or a pass/fail course).").FontSize(8);
                     });
                 });
                 page.Footer().Element(Footer);

@@ -22,7 +22,8 @@ namespace CHS.BLL.Dtos
     }
 
     public sealed record ProgramDto(int Id, string Code, string Name, int DepartmentId, string DepartmentName,
-        int RequiredCreditHours, int RequiredElectiveHours, decimal MinimumGraduationGpa);
+        int RequiredCreditHours, int RequiredElectiveHours, decimal MinimumGraduationGpa,
+        int? ScienceTrackMathCourseId = null, string? ScienceTrackMathCourseCode = null);
 
     public sealed class ProgramRequest
     {
@@ -32,6 +33,9 @@ namespace CHS.BLL.Dtos
         [Range(1, 400)] public int RequiredCreditHours { get; set; }
         [Range(0, 400)] public int RequiredElectiveHours { get; set; }
         [Range(typeof(decimal), "0", "4")] public decimal MinimumGraduationGpa { get; set; } = 2.0m;
+
+        /// <summary>Bylaw art. 2: the "Math 2" course students from the science track must pass before level 2 courses.</summary>
+        [Range(1, int.MaxValue)] public int? ScienceTrackMathCourseId { get; set; }
     }
 
     public sealed record StudyPlanCourseDto(int CourseId, string CourseCode, string CourseTitle, int CreditHours, CourseCategory Category, int RecommendedLevel);
@@ -46,7 +50,8 @@ namespace CHS.BLL.Dtos
     public sealed record RequisiteDto(int CourseId, string CourseCode, string CourseTitle, RequisiteType Type);
 
     public sealed record CourseDto(int Id, string Code, string Title, string? Description, int CreditHours, bool IsActive,
-        bool HasPracticalExam, int DepartmentId, string DepartmentName, IReadOnlyList<RequisiteDto> Requisites);
+        bool HasPracticalExam, int DepartmentId, string DepartmentName, IReadOnlyList<RequisiteDto> Requisites,
+        bool IsPassFail = false, int? MinimumEarnedHours = null);
 
     public sealed class CourseRequest
     {
@@ -59,6 +64,12 @@ namespace CHS.BLL.Dtos
 
         /// <summary>A practical course: coursework is midterm 20 + practical exam 10 + continuous assessment 10.</summary>
         public bool HasPracticalExam { get; set; }
+
+        /// <summary>Graded pass/fail (P or NP), outside the GPA and the hours passed, e.g. summer training (art. 21).</summary>
+        public bool IsPassFail { get; set; }
+
+        /// <summary>Hours the student must have passed before registering, e.g. 66 for summer training, 70% for the project (arts. 21, 22).</summary>
+        [Range(0, 400)] public int? MinimumEarnedHours { get; set; }
     }
 
     public sealed class RequisiteRequest

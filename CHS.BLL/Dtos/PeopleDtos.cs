@@ -5,7 +5,8 @@ namespace CHS.BLL.Dtos
 {
     public sealed record StudentDto(int Id, string StudentNumber, string FullName, string Email, string? Phone,
         int ProgramId, string ProgramName, int? AdvisorId, string? AdvisorName, int AdmissionYear, StudentStatus Status,
-        decimal CumulativeGpa, int EarnedCreditHours, AcademicStanding Standing, int Level, int WarningCount);
+        decimal CumulativeGpa, int EarnedCreditHours, AcademicStanding Standing, int Level, int WarningCount,
+        SecondaryTrack SecondaryTrack = SecondaryTrack.Mathematics, bool IsAuditor = false, int ProgramChanges = 0, string Rating = "");
 
     /// <summary>Full record including sensitive fields; only for the student and staff.</summary>
     public sealed record StudentDetailsDto(StudentDto Summary, string? NationalId, DateOnly? DateOfBirth, bool HasActiveHolds);
@@ -22,6 +23,12 @@ namespace CHS.BLL.Dtos
         [Range(1, int.MaxValue)] public int? AdvisorId { get; set; }
         [Range(2000, 2100)] public int AdmissionYear { get; set; }
         [EnumDataType(typeof(StudentStatus))] public StudentStatus Status { get; set; } = StudentStatus.Active;
+
+        /// <summary>The student's secondary-school track (bylaw art. 2).</summary>
+        [EnumDataType(typeof(SecondaryTrack))] public SecondaryTrack SecondaryTrack { get; set; } = SecondaryTrack.Mathematics;
+
+        /// <summary>An auditing student takes courses without working toward the degree (bylaw art. 1).</summary>
+        public bool IsAuditor { get; set; }
     }
 
     public sealed class StudentQuery

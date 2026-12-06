@@ -37,6 +37,15 @@ namespace CHS.DAL.Entities
         public bool AbsenceExcused { get; set; }
 
         /// <summary>
+        /// The board accepted an excuse for missing the final exam (bylaw art. 17): the grade is I until the student sits
+        /// the make-up final by <see cref="IncompleteDeadline"/>; after that it becomes W.
+        /// </summary>
+        public bool MissedFinalExcused { get; set; }
+
+        /// <summary>Last day to sit the make-up final: the end of the next academic year.</summary>
+        public DateOnly? IncompleteDeadline { get; set; }
+
+        /// <summary>
         /// Highest letter this attempt can earn, set at registration from the student's history: B+, C+ then D+ when
         /// retaking a failed course, B when a student below 2.0 retakes a low pass. Null for no cap.
         /// </summary>
@@ -92,6 +101,70 @@ namespace CHS.DAL.Entities
 
         /// <summary>An academic warning was given for this semester.</summary>
         public bool Warned { get; set; }
+
+        /// <summary>The warning was for not registering (bylaw art. 11), not for the GPA.</summary>
+        public bool NotRegistered { get; set; }
+    }
+
+    /// <summary>
+    /// Credit for a course passed at another institute or under an older bylaw, after the academic clearing (bylaw art. 2-3).
+    /// It counts as passed (hours, level, prerequisites) but not in the GPA.
+    /// </summary>
+    public class TransferCredit
+    {
+        public int Id { get; set; }
+
+        public int StudentId { get; set; }
+        public Student? Student { get; set; }
+
+        /// <summary>The course of this program it counts as.</summary>
+        public int CourseId { get; set; }
+        public Course? Course { get; set; }
+
+        public string Institution { get; set; } = string.Empty;
+        public string OriginalCourse { get; set; } = string.Empty;
+
+        /// <summary>Percentage earned there, converted with the bylaw scale (art. 12).</summary>
+        public decimal Mark { get; set; }
+        public LetterGrade Letter { get; set; }
+
+        public string Reason { get; set; } = string.Empty;
+        public DateTimeOffset ApprovedAt { get; set; }
+        public string? ApprovedBy { get; set; }
+    }
+
+    /// <summary>
+    /// Bylaw art. 11: the student didn't register in the first two weeks of a regular semester, asked for no suspension
+    /// and gave no accepted excuse. They can't register that semester and get an academic warning.
+    /// </summary>
+    public class NonRegistrationWarning
+    {
+        public int Id { get; set; }
+
+        public int StudentId { get; set; }
+        public Student? Student { get; set; }
+
+        public int SemesterId { get; set; }
+        public Semester? Semester { get; set; }
+
+        public DateTimeOffset IssuedAt { get; set; }
+        public string? IssuedBy { get; set; }
+    }
+
+    /// <summary>The board allowed a student fewer than the minimum 9 hours in a semester (bylaw art. 13).</summary>
+    public class MinimumLoadException
+    {
+        public int Id { get; set; }
+
+        public int StudentId { get; set; }
+        public Student? Student { get; set; }
+
+        public int SemesterId { get; set; }
+        public Semester? Semester { get; set; }
+
+        public string Reason { get; set; } = string.Empty;
+        public DateTimeOffset ApprovedAt { get; set; }
+        public string? ApprovedBy { get; set; }
     }
 
     /// <summary>

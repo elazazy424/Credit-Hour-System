@@ -15,6 +15,18 @@ namespace CHS.DAL.Entities
         /// </summary>
         public bool HasPracticalExam { get; set; }
 
+        /// <summary>
+        /// Graded pass/fail (P or NP), like the summer training (bylaw art. 21): it is a graduation requirement but earns
+        /// no hours and doesn't count in the GPA.
+        /// </summary>
+        public bool IsPassFail { get; set; }
+
+        /// <summary>
+        /// Hours a student must have passed before registering, e.g. 66 for the summer training (art. 21) or 70% of the
+        /// graduation hours for the graduation project (art. 22). Null for none.
+        /// </summary>
+        public int? MinimumEarnedHours { get; set; }
+
         public int DepartmentId { get; set; }
         public Department? Department { get; set; }
 
@@ -85,6 +97,23 @@ namespace CHS.DAL.Entities
         public int EnrolledCount { get; set; }
 
         public GradeStatus GradeStatus { get; set; } = GradeStatus.NotEntered;
+
+        /// <summary>Fewest students needed to teach the section (bylaw art. 8); below it the section can be cancelled.</summary>
+        public int MinimumEnrollment { get; set; }
+
+        /// <summary>Cancelled for too few students: its enrollments were dropped and it takes no more.</summary>
+        public bool IsCancelled { get; set; }
+
+        public DeliveryMode DeliveryMode { get; set; } = DeliveryMode.FaceToFace;
+
+        /// <summary>Share taught face to face in a hybrid section: 60-70% (bylaw art. 7).</summary>
+        public int? FaceToFacePercent { get; set; }
+
+        /// <summary>When the final exam starts; it lasts 2 hours (bylaw art. 26).</summary>
+        public DateTimeOffset? FinalExamAt { get; set; }
+
+        /// <summary>The final exam is held online (bylaw art. 7b).</summary>
+        public bool FinalExamOnline { get; set; }
 
         public byte[]? RowVersion { get; set; }
 

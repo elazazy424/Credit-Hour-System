@@ -63,6 +63,8 @@ namespace CHS.Tests
         [InlineData(LetterGrade.F, false, true)]
         [InlineData(LetterGrade.W, false, false)]
         [InlineData(LetterGrade.I, false, false)]
+        [InlineData(LetterGrade.P, true, false)]
+        [InlineData(LetterGrade.NP, false, false)]
         public void PassingAndGpa(LetterGrade letter, bool passing, bool countsInGpa)
         {
             Assert.Equal(passing, GradingPolicy.IsPassing(letter));
@@ -71,6 +73,55 @@ namespace CHS.Tests
 
         [Fact]
         public void Display_UsesSigns() => Assert.Equal("B+", GradingPolicy.Display(LetterGrade.BPlus));
+    }
+
+    public class BylawPolicyTests
+    {
+        [Theory]
+        [InlineData(60, false, LetterGrade.P)]
+        [InlineData(59.5, false, LetterGrade.NP)]
+        [InlineData(90, true, LetterGrade.NP)]
+        public void PassFail(decimal total, bool barred, LetterGrade expected) => Assert.Equal(expected, GradingPolicy.PassFail(total, barred));
+
+        [Theory]
+        [InlineData(3.5, "Excellent")]
+        [InlineData(3.49, "VeryGood")]
+        [InlineData(3.0, "VeryGood")]
+        [InlineData(2.5, "Good")]
+        [InlineData(2.0, "Pass")]
+        [InlineData(1.0, "Weak")]
+        [InlineData(0.99, "VeryWeak")]
+        public void Rating(decimal gpa, string rating) => Assert.Equal(rating, RatingPolicy.Of(gpa));
+
+        [Theory]
+        [InlineData(Term.Fall, 135, 0, false, 9)]
+        [InlineData(Term.Fall, 135, 130, false, 5)]   // graduating: only the hours left
+        [InlineData(Term.Fall, 135, 0, true, 0)]      // the board's exception
+        [InlineData(Term.Summer, 135, 0, false, 0)]
+        public void MinimumHours(Term term, int required, int earned, bool exception, int expected) =>
+            Assert.Equal(expected, CreditHourPolicy.MinimumHoursFor(term, required, earned, exception));
+
+        [Fact]
+        public void IncompleteDeadline_IsTheEndOfTheNextAcademicYear()
+        {
+            Assert.Equal(new DateOnly(2028, 7, 31), IncompletePolicy.Deadline(Term.Fall, 2026));
+            Assert.Equal(new DateOnly(2028, 7, 31), IncompletePolicy.Deadline(Term.Spring, 2027));
+        }
+
+        [Fact]
+        public void Transfers_StopAtSeventyFivePercent()
+        {
+            Assert.True(TransferPolicy.Allowed(100, 135));
+            Assert.False(TransferPolicy.Allowed(102, 135));
+        }
+
+        [Fact]
+        public void Exams_LastTwoHours()
+        {
+            var nine = new DateTimeOffset(2026, 12, 20, 9, 0, 0, TimeSpan.Zero);
+            Assert.True(TeachingPolicy.ExamsClash(nine, nine.AddHours(1)));
+            Assert.False(TeachingPolicy.ExamsClash(nine, nine.AddHours(2)));
+        }
     }
 
     public class CreditHourPolicyTests

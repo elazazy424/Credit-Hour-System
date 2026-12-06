@@ -173,7 +173,8 @@ namespace CHS.BLL.Services
                 s.Waitlist.Count(w => w.Status == WaitlistStatus.Waiting), s.GradeStatus,
                 s.Meetings.OrderBy(m => m.Day).ThenBy(m => m.StartTime)
                     .Select(m => new MeetingDto(m.Id, m.Type, m.Day, m.StartTime, m.EndTime, m.RoomId, m.Room!.Name, m.InstructorId, m.Instructor!.FullName))
-                    .ToList()));
+                    .ToList(),
+                s.MinimumEnrollment, s.IsCancelled, s.DeliveryMode, s.FaceToFacePercent, s.FinalExamAt, s.FinalExamOnline));
 
         public Task<PagedResult<SectionDto>> GetSectionsAsync(SectionQuery query, PageRequest page, CancellationToken ct = default)
         {
@@ -214,6 +215,7 @@ namespace CHS.BLL.Services
                 return Result<SectionDto>.Conflict($"Section {code} already exists for this course and semester.");
 
             var section = new Section { CourseId = request.CourseId, SemesterId = request.SemesterId, Code = code, Capacity = request.Capacity };
+            ApplySettings(section, request);
             db.Sections.Add(section);
             await db.SaveChangesAsync(ct);
             return Result<SectionDto>.Created((await GetSectionAsync(section.Id, ct)).Value!);
@@ -237,8 +239,18 @@ namespace CHS.BLL.Services
 
             section.Code = code;
             section.Capacity = request.Capacity;
+            ApplySettings(section, request);
             await db.SaveChangesAsync(ct);
             return await GetSectionAsync(id, ct);
+        }
+
+        private static void ApplySettings(Section section, SectionSettings request)
+        {
+            section.MinimumEnrollment = request.MinimumEnrollment;
+            section.DeliveryMode = request.DeliveryMode;
+            section.FaceToFacePercent = request.DeliveryMode == DeliveryMode.Hybrid ? request.FaceToFacePercent : null;
+            section.FinalExamAt = request.FinalExamAt;
+            section.FinalExamOnline = request.FinalExamOnline;
         }
 
         public async Task<Result> DeleteSectionAsync(int id, CancellationToken ct = default)

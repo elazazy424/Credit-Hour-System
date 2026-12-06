@@ -868,6 +868,65 @@ Content-Type: application/json
 
 { "semesterId": 4, "reason": "Board decision 19/2026." }
 
+### Missed final with an excuse within 2 days (art. 17): I with 60% of the coursework, otherwise W  [changes data]
+POST {{api}}/enrollments/21/missed-final
+Authorization: Bearer {{registrar}}
+Content-Type: application/json
+
+{ "examDate": "2026-12-20", "excuseSubmittedOn": "2026-12-21", "reason": "Board decision 20/2026: medical report." }
+
+### Make-up final of an incomplete: counts with the original coursework  [changes data]
+POST {{api}}/enrollments/21/makeup-final
+Authorization: Bearer {{registrar}}
+Content-Type: application/json
+
+{ "final": 45, "reason": "Make-up exam, Spring 2027." }
+
+### Incompletes not made up by the end of the next academic year become W (also runs daily)  [changes data]
+POST {{api}}/incompletes/expire
+Authorization: Bearer {{registrar}}
+
+### Warn students who didn't register in the first two weeks (art. 11) - after add/drop  [changes data]
+POST {{api}}/semesters/4/non-registration-warnings
+Authorization: Bearer {{registrar}}
+
+### Non-registration warnings of a student
+GET {{api}}/students/4/non-registration-warnings
+Authorization: Bearer {{registrar}}
+
+### Students under the minimum load of 9 hours (art. 13)
+GET {{api}}/semesters/4/under-minimum-load
+Authorization: Bearer {{registrar}}
+
+### The board lets a student study fewer than 9 hours  [changes data]
+POST {{api}}/students/4/minimum-load-exceptions
+Authorization: Bearer {{registrar}}
+Content-Type: application/json
+
+{ "semesterId": 4, "reason": "Board decision 21/2026: working student." }
+
+### Transfer a course passed elsewhere, after academic clearing (art. 3)  [changes data]
+POST {{api}}/students/4/transfer-credits
+Authorization: Bearer {{registrar}}
+Content-Type: application/json
+
+{ "courseId": 7, "institution": "Higher Institute of Engineering", "originalCourse": "Physics I", "mark": 82, "reason": "Academic clearing 3/2026." }
+
+### Transferred courses of a student
+GET {{api}}/students/4/transfer-credits
+Authorization: Bearer {{registrar}}
+
+### Cancel a section too few students registered for (art. 8)  [changes data]
+POST {{api}}/sections/1/cancel
+Authorization: Bearer {{registrar}}
+Content-Type: application/json
+
+{ "reason": "Only 3 students registered; the minimum is 10." }
+
+### Graduates' ranking by GPA with rating and honours (art. 12)
+GET {{api}}/programs/1/ranking
+Authorization: Bearer {{registrar}}
+
 
 ###############################################################################################
 # 8. RECORDS AND DOCUMENTS

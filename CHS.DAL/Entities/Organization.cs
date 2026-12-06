@@ -46,6 +46,12 @@ namespace CHS.DAL.Entities
         /// <summary>Minimum cumulative GPA to graduate.</summary>
         public decimal MinimumGraduationGpa { get; set; } = 2.0m;
 
+        /// <summary>
+        /// "Math 2": science-track students must pass it before taking level 2 courses (bylaw art. 1). Null for no such rule.
+        /// </summary>
+        public int? ScienceTrackMathCourseId { get; set; }
+        public Course? ScienceTrackMathCourse { get; set; }
+
         public ICollection<StudyPlanCourse> StudyPlan { get; set; } = new List<StudyPlanCourse>();
         public ICollection<Student> Students { get; set; } = new List<Student>();
     }

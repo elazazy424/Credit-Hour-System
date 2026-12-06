@@ -16,7 +16,14 @@ and degree audits. Built with ASP.NET Core 10, EF Core 10 and SQL Server.
 **Registration**
 - One call checks everything and says why: student status, holds, registration window, duplicates, retakes,
   prerequisites/corequisites, credit-hour limit by GPA (21/18/15/12; first semester 18, graduating semester 21;
-  summer 9/6), retake rules, timetable clashes, seats, suspended semesters
+  summer 9/6), retake rules, timetable and final-exam clashes (exams last 2 hours), seats, suspended semesters,
+  hours passed a course needs (e.g. 66 for summer training), "Math 2" first for science-track students,
+  cancelled sections
+- Minimum load of 9 hours in a regular semester (only the hours left when graduating); the board can make an exception
+- Not registering in the first two weeks of a regular semester gives an academic warning and no study that semester,
+  unless the board accepts an excuse
+- Sections with a minimum number of students (the registrar cancels small ones and their students are told),
+  face-to-face or hybrid teaching (60–70% face to face), and online or on-campus finals
 - Seats are taken with one atomic update, so a section is never oversold under load
 - Optional advisor approval; waitlists with automatic promotion when a seat frees up
 - Drop before the add/drop deadline, withdraw with **W** before the withdraw deadline (not below 9 hours);
@@ -30,12 +37,22 @@ and degree audits. Built with ASP.NET Core 10, EF Core 10 and SQL Server.
 - Marks out of 100: final 60, midterm 20, and 20 of continuous assessment (or 10 plus a 10-mark practical exam
   in practical courses); letters A+ (97%) … D (60%), F below 60%
 - Weekly attendance over 15 weeks; under 75% bars the student from the final (F, or I if the board accepts an excuse)
+- A final missed with an excuse brought within 2 days: I with 60% of the coursework marks (at most 2 a semester),
+  otherwise W; the make-up final counts with the original coursework and must be sat by the end of the next
+  academic year, or the I becomes W (checked daily)
+- Pass/fail courses (P/NP), e.g. summer training: outside the GPA and the hours passed, but required to graduate
 - Retakes: a failed course is capped at B+, then C+, then D+; improvement retakes are limited (9 hours, levels,
   GPA rules); the best attempt counts once
 - Levels by hours passed (32/66/102); academic warnings for regular semesters below 2.00 (not the first or summer);
   dismissal after 6 warnings, or 4 in a row at level 1 (6 above); the board's final chance at 80% of the hours
 - Board decisions recorded by the registrar: prerequisite waivers, suspensions (at most 4 semesters),
-  semester withdrawals
+  semester withdrawals, minimum-load exceptions, excuses for not registering, courses transferred after academic
+  clearing (not after 75% of the hours), at most 2 program changes
+- Study period: at least 7 regular semesters to graduate; dismissal after 20 (suspensions not counted)
+- Overall rating from the GPA (Excellent 3.5+, Very good 3+, Good 2.5+, Pass 2+, Weak 1+, Very weak) each semester
+  and at graduation; honours (Very good in every level, within 4 years, never failed or barred) and the
+  graduates' ranking by GPA
+- Auditing students take courses without a degree (no warnings)
 - Transcript and enrollment certificate as PDF; degree audit against the study plan
 
 **Platform**
@@ -119,6 +136,8 @@ The SQL Server test runs when Docker is available (always in CI) and is skipped 
 | Registration | `students/{id}/available-sections/{semesterId}`, `students/{id}/registration/{semesterId}`, `POST/DELETE students/{id}/enrollments`, `students/{id}/waitlist`, `enrollments/pending-approval`, `enrollments/{id}/decision` |
 | Grades | `sections/{id}/grades` (GET/PUT), `/grades/submit`, `/approve`, `/return`, `/publish`, `sections/{id}/attendance`, `enrollments/{id}/grade-correction` |
 | Records | `students/{id}/transcript`, `/transcript.pdf`, `/enrollment-certificate/{semesterId}`, `/degree-audit`, `/holds`, `students/import` |
+| Board decisions | `enrollments/{id}/late-withdrawal`, `/absence-excuse`, `/missed-final`, `/makeup-final`, `incompletes/expire`, `students/{id}/semester-withdrawal`, `/prerequisite-waivers`, `/suspensions`, `/final-chance`, `/transfer-credits`, `/minimum-load-exceptions`, `/non-registration-warnings` |
+| Registrar | `semesters/{id}/non-registration-warnings`, `semesters/{id}/under-minimum-load`, `sections/{id}/cancel`, `programs/{id}/ranking` |
 | Other | `instructors` (+ `/timetable`, `/advisees`), `notifications`, `audit`, `chatbot`, `integrations/finance/holds`, `/odata/Logs`, `/health/live`, `/health/ready` |
 
 All routes are under `/api/v1/` except OData and health.

@@ -48,9 +48,34 @@ namespace CHS.BLL.Dtos
 
     public sealed record SectionDto(int Id, int CourseId, string CourseCode, string CourseTitle, int CreditHours,
         int SemesterId, string SemesterName, string Code, int Capacity, int EnrolledCount, int WaitlistCount,
-        GradeStatus GradeStatus, IReadOnlyList<MeetingDto> Meetings);
+        GradeStatus GradeStatus, IReadOnlyList<MeetingDto> Meetings,
+        int MinimumEnrollment = 0, bool IsCancelled = false, DeliveryMode DeliveryMode = DeliveryMode.FaceToFace, int? FaceToFacePercent = null,
+        DateTimeOffset? FinalExamAt = null, bool FinalExamOnline = false)
+    {
+        /// <summary>Fewer students than the minimum to open the section (bylaw art. 8).</summary>
+        public bool BelowMinimum => !IsCancelled && MinimumEnrollment > 0 && EnrolledCount < MinimumEnrollment;
+    }
 
-    public sealed class SectionRequest
+    /// <summary>Bylaw arts. 7, 8 and 26: minimum students, hybrid teaching (60–70% face to face) and the final exam (2 hours).</summary>
+    public abstract class SectionSettings : IValidatableObject
+    {
+        [Range(0, 2000)] public int MinimumEnrollment { get; set; }
+        [EnumDataType(typeof(DeliveryMode))] public DeliveryMode DeliveryMode { get; set; } = DeliveryMode.FaceToFace;
+        public int? FaceToFacePercent { get; set; }
+        public DateTimeOffset? FinalExamAt { get; set; }
+        public bool FinalExamOnline { get; set; }
+
+        public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
+        {
+            if (DeliveryMode == DeliveryMode.Hybrid &&
+                (FaceToFacePercent is not int p || p < CHS.BLL.Policies.TeachingPolicy.MinimumFaceToFacePercent || p > CHS.BLL.Policies.TeachingPolicy.MaximumFaceToFacePercent))
+                yield return new ValidationResult(
+                    $"A hybrid section is taught {CHS.BLL.Policies.TeachingPolicy.MinimumFaceToFacePercent}–{CHS.BLL.Policies.TeachingPolicy.MaximumFaceToFacePercent}% face to face.",
+                    new[] { nameof(FaceToFacePercent) });
+        }
+    }
+
+    public sealed class SectionRequest : SectionSettings
     {
         [Range(1, int.MaxValue)] public int CourseId { get; set; }
         [Range(1, int.MaxValue)] public int SemesterId { get; set; }
@@ -58,7 +83,7 @@ namespace CHS.BLL.Dtos
         [Range(1, 2000)] public int Capacity { get; set; }
     }
 
-    public sealed class SectionUpdateRequest
+    public sealed class SectionUpdateRequest : SectionSettings
     {
         [Required, StringLength(10, MinimumLength = 1)] public string Code { get; set; } = string.Empty;
         [Range(1, 2000)] public int Capacity { get; set; }

@@ -189,6 +189,22 @@ namespace CHS.Tests
             return section.Id;
         }
 
+        /// <summary>Adds a past semester (Fall starts in September, Spring in February, Summer in July).</summary>
+        public int AddSemester(Term term, int year)
+        {
+            using var db = NewContext();
+            var start = new DateOnly(year, term == Term.Fall ? 9 : term == Term.Spring ? 2 : 7, 1);
+            var semester = new Semester
+            {
+                Name = $"{term} {year}", Term = term, Year = year, StartDate = start, EndDate = start.AddMonths(4),
+                RegistrationStart = start.AddDays(-10), RegistrationEnd = start.AddDays(10),
+                AddDropDeadline = start.AddDays(14), WithdrawDeadline = start.AddMonths(2)
+            };
+            db.Semesters.Add(semester);
+            db.SaveChanges();
+            return semester.Id;
+        }
+
         /// <summary>Records a finished course (published grade) for a student, as the grading workflow would.</summary>
         public void AddCompleted(int studentId, int courseId, LetterGrade letter, decimal points, int? semesterId = null)
         {
