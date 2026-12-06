@@ -7,31 +7,59 @@ namespace CHS.Tests
     public class GradingPolicyTests
     {
         [Theory]
-        [InlineData(100, 60, LetterGrade.APlus, 4.0)]
-        [InlineData(96, 50, LetterGrade.APlus, 4.0)]
-        [InlineData(95.99, 50, LetterGrade.A, 3.7)]
-        [InlineData(80, 40, LetterGrade.B, 3.0)]
-        [InlineData(60, 35, LetterGrade.DPlus, 2.0)]
-        [InlineData(50, 30, LetterGrade.DMinus, 1.0)]
-        [InlineData(49.99, 30, LetterGrade.F, 0.0)]
-        public void Calculate_UsesTheScale(decimal total, decimal final, LetterGrade letter, decimal points)
+        [InlineData(100, LetterGrade.APlus, 4.0)]
+        [InlineData(97, LetterGrade.APlus, 4.0)]
+        [InlineData(96.99, LetterGrade.A, 4.0)]
+        [InlineData(93, LetterGrade.A, 4.0)]
+        [InlineData(89, LetterGrade.AMinus, 3.7)]
+        [InlineData(84, LetterGrade.BPlus, 3.3)]
+        [InlineData(80, LetterGrade.B, 3.0)]
+        [InlineData(76, LetterGrade.BMinus, 2.7)]
+        [InlineData(73, LetterGrade.CPlus, 2.3)]
+        [InlineData(70, LetterGrade.C, 2.0)]
+        [InlineData(67, LetterGrade.CMinus, 1.7)]
+        [InlineData(64, LetterGrade.DPlus, 1.3)]
+        [InlineData(60, LetterGrade.D, 1.0)]
+        [InlineData(59.99, LetterGrade.F, 0.0)]
+        public void Calculate_UsesTheBylawScale(decimal total, LetterGrade letter, decimal points)
         {
-            var result = GradingPolicy.Calculate(total, final);
+            var result = GradingPolicy.Calculate(total);
             Assert.Equal(letter, result.Letter);
             Assert.Equal(points, result.Points);
         }
 
         [Fact]
-        public void Calculate_FinalBelowMinimum_IsF() =>
-            Assert.Equal(LetterGrade.F, GradingPolicy.Calculate(90, 29).Letter);
+        public void Calculate_NoMinimumFinal_TotalDecides() =>
+            Assert.Equal(LetterGrade.B, GradingPolicy.Calculate(80).Letter); // e.g. 40 coursework + 40 final
 
         [Fact]
         public void Calculate_BarredFromExam_IsF() =>
-            Assert.Equal(LetterGrade.F, GradingPolicy.Calculate(95, 60, examBarred: true).Letter);
+            Assert.Equal(LetterGrade.F, GradingPolicy.Calculate(95, examBarred: true).Letter);
+
+        [Theory]
+        [InlineData(LetterGrade.A, LetterGrade.BPlus, LetterGrade.BPlus, 3.3)]
+        [InlineData(LetterGrade.C, LetterGrade.BPlus, LetterGrade.C, 2.0)]
+        [InlineData(LetterGrade.F, LetterGrade.DPlus, LetterGrade.F, 0.0)]
+        [InlineData(LetterGrade.AMinus, LetterGrade.B, LetterGrade.B, 3.0)]
+        public void ApplyCap_LowersOnlyBetterLetters(LetterGrade earned, LetterGrade cap, LetterGrade expected, decimal points)
+        {
+            var result = GradingPolicy.ApplyCap((earned, GradingPolicy.PointsOf(earned)), cap);
+            Assert.Equal(expected, result.Letter);
+            Assert.Equal(points, result.Points);
+        }
+
+        [Fact]
+        public void Limits_DependOnPracticalExam()
+        {
+            Assert.Equal(20m, GradingPolicy.MaxCoursework(hasPracticalExam: false));
+            Assert.Equal(10m, GradingPolicy.MaxCoursework(hasPracticalExam: true));
+            Assert.Equal(40m, GradingPolicy.MaxMidterm + GradingPolicy.MaxCoursework(true) + GradingPolicy.MaxPracticalExam);
+            Assert.Equal(40m, GradingPolicy.MaxMidterm + GradingPolicy.MaxCoursework(false));
+        }
 
         [Theory]
         [InlineData(LetterGrade.A, true, true)]
-        [InlineData(LetterGrade.DMinus, true, true)]
+        [InlineData(LetterGrade.D, true, true)]
         [InlineData(LetterGrade.F, false, true)]
         [InlineData(LetterGrade.W, false, false)]
         [InlineData(LetterGrade.I, false, false)]
@@ -48,16 +76,56 @@ namespace CHS.Tests
     public class CreditHourPolicyTests
     {
         [Theory]
-        [InlineData(null, Term.Fall, 21)]
+        [InlineData(null, Term.Fall, 18)]
         [InlineData(3.0, Term.Fall, 21)]
         [InlineData(2.99, Term.Spring, 18)]
-        [InlineData(1.0, Term.Fall, 18)]
+        [InlineData(2.0, Term.Fall, 18)]
+        [InlineData(1.99, Term.Fall, 15)]
+        [InlineData(1.0, Term.Fall, 15)]
         [InlineData(0.99, Term.Fall, 12)]
         [InlineData(3.0, Term.Summer, 9)]
         [InlineData(2.5, Term.Summer, 6)]
         [InlineData(null, Term.Summer, 6)]
         public void MaximumHours(double? gpa, Term term, int expected) =>
             Assert.Equal(expected, CreditHourPolicy.MaximumHours((decimal?)gpa, term));
+
+        [Fact]
+        public void GraduatingSemester_Allows21()
+        {
+            Assert.True(CreditHourPolicy.IsGraduating(135, 120));
+            Assert.False(CreditHourPolicy.IsGraduating(135, 110));
+            Assert.Equal(21, CreditHourPolicy.MaximumHours(1.5m, Term.Fall, graduating: true));
+            Assert.Equal(6, CreditHourPolicy.MaximumHours(1.5m, Term.Summer, graduating: true));
+        }
+    }
+
+    public class LevelPolicyTests
+    {
+        [Theory]
+        [InlineData(0, 1)]
+        [InlineData(31, 1)]
+        [InlineData(32, 2)]
+        [InlineData(66, 3)]
+        [InlineData(101, 3)]
+        [InlineData(102, 4)]
+        public void Level_FromHoursPassed(int hours, int level) => Assert.Equal(level, LevelPolicy.For(hours));
+
+        [Theory]
+        [InlineData("CYS 311", 0, 3)]
+        [InlineData("CS101", 0, 1)]
+        [InlineData("CS 101", 2, 2)]
+        public void CourseLevel_FromPlanOrCode(string code, int planLevel, int level) => Assert.Equal(level, LevelPolicy.OfCourse(code, planLevel));
+    }
+
+    public class RetakePolicyTests
+    {
+        [Theory]
+        [InlineData(0, null)]
+        [InlineData(1, LetterGrade.BPlus)]
+        [InlineData(2, LetterGrade.CPlus)]
+        [InlineData(3, LetterGrade.DPlus)]
+        [InlineData(5, LetterGrade.DPlus)]
+        public void FailedRetakeCap(int failures, LetterGrade? cap) => Assert.Equal(cap, RetakePolicy.FailedRetakeCap(failures));
     }
 
     public class TimeBlockTests
@@ -72,35 +140,69 @@ namespace CHS.Tests
 
     public class AcademicStandingPolicyTests
     {
-        private static readonly AcademicOptions Options = new();
-
-        [Fact]
-        public void LowGpa_GetsWorseEachSemester()
+        private static AcademicStandingPolicy.WarningState Run(params bool[] warnings)
         {
-            var s1 = AcademicStandingPolicy.Next(AcademicStanding.Good, 1.5m, 1.5m, 15, Options);
-            var s2 = AcademicStandingPolicy.Next(s1, 1.6m, 1.7m, 15, Options);
-            var s3 = AcademicStandingPolicy.Next(s2, 1.7m, 1.8m, 15, Options);
-            Assert.Equal(new[] { AcademicStanding.Probation, AcademicStanding.FinalWarning, AcademicStanding.Dismissed }, new[] { s1, s2, s3 });
+            var state = new AcademicStandingPolicy.WarningState(0, 0);
+            foreach (var warned in warnings)
+                state = AcademicStandingPolicy.Next(state, warned, Term.Fall);
+            return state;
         }
 
         [Fact]
-        public void Recovering_ReturnsToGood() =>
-            Assert.Equal(AcademicStanding.Good, AcademicStandingPolicy.Next(AcademicStanding.Probation, 2.1m, 2.6m, 15, Options));
+        public void NoWarning_InFirstSemesterOrSummer()
+        {
+            Assert.False(AcademicStandingPolicy.IsWarning(1.2m, firstSemester: true, Term.Fall, 2m));
+            Assert.False(AcademicStandingPolicy.IsWarning(1.2m, firstSemester: false, Term.Summer, 2m));
+            Assert.True(AcademicStandingPolicy.IsWarning(1.99m, firstSemester: false, Term.Spring, 2m));
+            Assert.False(AcademicStandingPolicy.IsWarning(2.0m, firstSemester: false, Term.Spring, 2m));
+        }
 
         [Fact]
-        public void DeansList_NeedsGpaAndHours()
+        public void LevelOne_DismissedAfterFourInARow()
         {
-            Assert.Equal(AcademicStanding.DeansList, AcademicStandingPolicy.Next(AcademicStanding.Good, 3.6m, 3.8m, 12, Options));
-            Assert.Equal(AcademicStanding.Good, AcademicStandingPolicy.Next(AcademicStanding.Good, 3.6m, 3.8m, 9, Options));
+            Assert.Equal(AcademicStanding.Probation, AcademicStandingPolicy.Standing(Run(true, true), true, 1));
+            Assert.Equal(AcademicStanding.FinalWarning, AcademicStandingPolicy.Standing(Run(true, true, true), true, 1));
+            Assert.Equal(AcademicStanding.Dismissed, AcademicStandingPolicy.Standing(Run(true, true, true, true), true, 1));
+        }
+
+        [Fact]
+        public void HigherLevel_DismissedAfterSixInARow()
+        {
+            Assert.Equal(AcademicStanding.Probation, AcademicStandingPolicy.Standing(Run(true, true, true, true), true, 2));
+            Assert.Equal(AcademicStanding.Dismissed, AcademicStandingPolicy.Standing(Run(true, true, true, true, true, true), true, 2));
+        }
+
+        [Fact]
+        public void SixWarningsInAll_Dismiss_EvenWithGapsBetween()
+        {
+            var state = Run(true, true, false, true, true, false, true);
+            Assert.Equal(5, state.Total);
+            Assert.Equal(AcademicStanding.FinalWarning, AcademicStandingPolicy.Standing(state, true, 2));
+            Assert.Equal(AcademicStanding.Dismissed, AcademicStandingPolicy.Standing(AcademicStandingPolicy.Next(state, true, Term.Spring), true, 2));
+        }
+
+        [Fact]
+        public void ClearSemester_IsGood_AndResetsTheRun()
+        {
+            var state = Run(true, true, false);
+            Assert.Equal(0, state.Consecutive);
+            Assert.Equal(AcademicStanding.Good, AcademicStandingPolicy.Standing(state, false, 1));
+        }
+
+        [Fact]
+        public void FinalChance_NeedsEightyPercentOfHours()
+        {
+            Assert.True(AcademicStandingPolicy.EligibleForFinalChance(108, 135));
+            Assert.False(AcademicStandingPolicy.EligibleForFinalChance(107, 135));
         }
     }
 
     public class AttendanceAndGpaTests
     {
         [Theory]
-        [InlineData(3, false)]   // 21.4 %
-        [InlineData(4, true)]    // 28.6 %
-        public void ExamBar(int absences, bool barred) => Assert.Equal(barred, AttendancePolicy.IsBarred(absences, 14, 25m));
+        [InlineData(3, false)]   // 20 % of 15 weeks: attended 80 %
+        [InlineData(4, true)]    // 26.7 %: attended under 75 %
+        public void ExamBar(int absences, bool barred) => Assert.Equal(barred, AttendancePolicy.IsBarred(absences, 15, 25m));
 
         [Fact]
         public void WeightedGpa() => Assert.Equal(3.25m, GpaCalculator.Weighted(new[] { (4.0m, 3), (2.5m, 3) }));

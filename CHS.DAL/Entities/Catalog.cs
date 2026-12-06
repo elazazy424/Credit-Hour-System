@@ -9,6 +9,12 @@ namespace CHS.DAL.Entities
         public int CreditHours { get; set; }
         public bool IsActive { get; set; } = true;
 
+        /// <summary>
+        /// A practical (lab) course has a practical exam. Its 40 coursework marks are midterm 20 + practical exam 10 +
+        /// continuous assessment 10; a theory course has midterm 20 + continuous assessment 20.
+        /// </summary>
+        public bool HasPracticalExam { get; set; }
+
         public int DepartmentId { get; set; }
         public Department? Department { get; set; }
 

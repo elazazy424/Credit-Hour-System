@@ -55,7 +55,7 @@ namespace CHS.BLL.Services
         {
             var section = await db.Sections.AsNoTracking()
                 .Where(s => s.Id == sectionId)
-                .Select(s => new { s.Id, s.Course!.Code, s.Course.Title, SectionCode = s.Code, SemesterName = s.Semester!.Name, s.GradeStatus })
+                .Select(s => new { s.Id, s.Course!.Code, s.Course.Title, s.Course.HasPracticalExam, SectionCode = s.Code, SemesterName = s.Semester!.Name, s.GradeStatus })
                 .FirstOrDefaultAsync(ct);
             if (section == null)
                 return Result<GradeSheetDto>.NotFound("Section not found.");
@@ -65,22 +65,34 @@ namespace CHS.BLL.Services
                 .OrderBy(e => e.Student!.FullName)
                 .Select(e => new
                 {
-                    e.Id, e.StudentId, e.Student!.StudentNumber, e.Student.FullName, e.Midterm, e.Coursework, e.PreFinal, e.Final,
-                    e.Total, e.Letter, e.GradePoints, Absences = e.Absences.Count(), e.ExamBarred
+                    e.Id, e.StudentId, e.Student!.StudentNumber, e.Student.FullName, e.Midterm, e.Coursework, e.PracticalExam, e.Final,
+                    e.Total, e.Letter, e.GradePoints, Absences = e.Absences.Count(), e.ExamBarred, e.AbsenceExcused, e.GradeCap
                 })
                 .ToListAsync(ct);
 
             var entries = rows.Select(r => new GradeEntryDto(r.Id, r.StudentId, r.StudentNumber, r.FullName, r.Midterm, r.Coursework,
-                r.PreFinal, r.Final, r.Total, LetterDisplay.Of(r.Letter), r.GradePoints, r.Absences, r.ExamBarred)).ToList();
+                r.PracticalExam, r.Final, r.Total, LetterDisplay.Of(r.Letter), r.GradePoints, r.Absences, r.ExamBarred,
+                r.AbsenceExcused, LetterDisplay.Of(r.GradeCap))).ToList();
 
             return Result<GradeSheetDto>.Ok(new GradeSheetDto(section.Id, section.Code, section.Title, section.SectionCode,
-                section.SemesterName, section.GradeStatus, entries));
+                section.SemesterName, section.GradeStatus, section.HasPracticalExam, GradeLimitsDto.For(section.HasPracticalExam), entries));
         }
 
-        /// <summary>Total, letter and points from the components; incomplete components leave the grade empty.</summary>
-        private static void Calculate(Enrollment e)
+        /// <summary>
+        /// Total, letter and points from the components; incomplete components leave the grade empty.
+        /// A barred student is F, or I when the board accepted their excuse. The enrollment's retake cap limits the letter.
+        /// </summary>
+        internal static void Calculate(Enrollment e, bool hasPracticalExam)
         {
-            if (e.Midterm is null || e.Coursework is null || e.PreFinal is null || (e.Final is null && !e.ExamBarred))
+            if (e.ExamBarred && e.AbsenceExcused)
+            {
+                e.Total = null;
+                e.Letter = LetterGrade.I;
+                e.GradePoints = null;
+                return;
+            }
+
+            if (e.Midterm is null || e.Coursework is null || (hasPracticalExam && e.PracticalExam is null) || (e.Final is null && !e.ExamBarred))
             {
                 e.Total = null;
                 e.Letter = null;
@@ -89,19 +101,37 @@ namespace CHS.BLL.Services
             }
 
             var final = e.ExamBarred ? 0m : e.Final!.Value;
-            e.Total = e.Midterm.Value + e.Coursework.Value + e.PreFinal.Value + final;
-            var (letter, points) = GradingPolicy.Calculate(e.Total.Value, final, e.ExamBarred);
+            e.Total = e.Midterm.Value + e.Coursework.Value + (hasPracticalExam ? e.PracticalExam!.Value : 0m) + final;
+            var (letter, points) = GradingPolicy.ApplyCap(GradingPolicy.Calculate(e.Total.Value, e.ExamBarred), e.GradeCap);
             e.Letter = letter;
             e.GradePoints = points;
         }
 
+        /// <summary>Checks the marks against the course's limits (art. 27). Null when they fit.</summary>
+        private static string? CheckLimits(string who, decimal? midterm, decimal? coursework, decimal? practical, decimal? final, bool hasPracticalExam)
+        {
+            var maxCoursework = GradingPolicy.MaxCoursework(hasPracticalExam);
+            if (midterm > GradingPolicy.MaxMidterm)
+                return $"{who}: the midterm is out of {GradingPolicy.MaxMidterm}.";
+            if (coursework > maxCoursework)
+                return $"{who}: continuous assessment is out of {maxCoursework} in this course.";
+            if (!hasPracticalExam && practical is not null)
+                return $"{who}: this course has no practical exam.";
+            if (practical > GradingPolicy.MaxPracticalExam)
+                return $"{who}: the practical exam is out of {GradingPolicy.MaxPracticalExam}.";
+            if (final > GradingPolicy.MaxFinal)
+                return $"{who}: the final is out of {GradingPolicy.MaxFinal}.";
+            return null;
+        }
+
         public async Task<Result<GradeSheetDto>> SaveDraftAsync(int sectionId, SaveGradesRequest request, CancellationToken ct = default)
         {
-            var section = await db.Sections.FirstOrDefaultAsync(s => s.Id == sectionId, ct);
+            var section = await db.Sections.Include(s => s.Course).FirstOrDefaultAsync(s => s.Id == sectionId, ct);
             if (section == null)
                 return Result<GradeSheetDto>.NotFound("Section not found.");
             if (section.GradeStatus is not (GradeStatus.NotEntered or GradeStatus.Draft))
                 return Result<GradeSheetDto>.Conflict($"Grades are {section.GradeStatus} and can no longer be edited.");
+            var practical = section.Course!.HasPracticalExam;
 
             var duplicates = request.Grades.GroupBy(g => g.EnrollmentId).Where(g => g.Count() > 1).Select(g => g.Key).ToList();
             if (duplicates.Count > 0)
@@ -115,14 +145,20 @@ namespace CHS.BLL.Services
             if (unknown.Count > 0)
                 return Result<GradeSheetDto>.Invalid($"Not registered students of this section: {string.Join(", ", unknown)}.");
 
+            var outOfRange = request.Grades
+                .Select(g => CheckLimits($"Enrollment {g.EnrollmentId}", g.Midterm, g.Coursework, g.PracticalExam, g.Final, practical))
+                .FirstOrDefault(m => m != null);
+            if (outOfRange != null)
+                return Result<GradeSheetDto>.Invalid(outOfRange);
+
             foreach (var input in request.Grades)
             {
                 var e = enrollments[input.EnrollmentId];
                 e.Midterm = input.Midterm;
                 e.Coursework = input.Coursework;
-                e.PreFinal = input.PreFinal;
+                e.PracticalExam = input.PracticalExam;
                 e.Final = e.ExamBarred ? null : input.Final;
-                Calculate(e);
+                Calculate(e, practical);
             }
 
             section.GradeStatus = GradeStatus.Draft;
@@ -236,12 +272,19 @@ namespace CHS.BLL.Services
             if (e.Section!.GradeStatus != GradeStatus.Published || e.Status != EnrollmentStatus.Completed)
                 return Result<GradeEntryDto>.Conflict("Only published grades are corrected this way. Edit the draft instead.");
 
+            var practical = e.Section.Course!.HasPracticalExam;
+            var outOfRange = CheckLimits("Grade", request.Midterm, request.Coursework, request.PracticalExam, request.Final, practical);
+            if (outOfRange != null)
+                return Result<GradeEntryDto>.Invalid(outOfRange);
+            if (practical && request.PracticalExam is null)
+                return Result<GradeEntryDto>.Invalid("This course has a practical exam; enter its mark.");
+
             var previous = GradingPolicy.Display(e.Letter);
             e.Midterm = request.Midterm;
             e.Coursework = request.Coursework;
-            e.PreFinal = request.PreFinal;
+            e.PracticalExam = practical ? request.PracticalExam : null;
             e.Final = e.ExamBarred ? null : request.Final;
-            Calculate(e);
+            Calculate(e, practical);
             audit.Reason = request.Reason.Trim();
 
             await using var transaction = await db.Database.BeginTransactionAsync(ct);
@@ -264,7 +307,8 @@ namespace CHS.BLL.Services
 
             var absences = await db.AttendanceRecords.CountAsync(a => a.EnrollmentId == e.Id, ct);
             return Result<GradeEntryDto>.Ok(new GradeEntryDto(e.Id, e.StudentId, e.Student!.StudentNumber, e.Student.FullName,
-                e.Midterm, e.Coursework, e.PreFinal, e.Final, e.Total, LetterDisplay.Of(e.Letter), e.GradePoints, absences, e.ExamBarred));
+                e.Midterm, e.Coursework, e.PracticalExam, e.Final, e.Total, LetterDisplay.Of(e.Letter), e.GradePoints, absences, e.ExamBarred,
+                e.AbsenceExcused, LetterDisplay.Of(e.GradeCap)));
         }
         #endregion
 
@@ -320,7 +364,9 @@ namespace CHS.BLL.Services
                     e.ExamBarred = barred;
                     if (barred)
                         e.Final = null;
-                    Calculate(e);
+                    else
+                        e.AbsenceExcused = false;
+                    Calculate(e, section.Course!.HasPracticalExam);
                     await notifications.NotifyStudentAsync(e.StudentId,
                         barred ? $"Barred from the final exam: {section.Course!.Code}" : $"Exam bar lifted: {section.Course!.Code}",
                         barred

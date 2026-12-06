@@ -153,6 +153,9 @@ namespace CHS.DAL.Migrations
                         .HasMaxLength(2000)
                         .HasColumnType("nvarchar(2000)");
 
+                    b.Property<bool>("HasPracticalExam")
+                        .HasColumnType("bit");
+
                     b.Property<bool>("IsActive")
                         .HasColumnType("bit");
 
@@ -235,6 +238,9 @@ namespace CHS.DAL.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
+                    b.Property<bool>("AbsenceExcused")
+                        .HasColumnType("bit");
+
                     b.Property<string>("AdvisorComment")
                         .HasMaxLength(500)
                         .HasColumnType("nvarchar(500)");
@@ -253,6 +259,10 @@ namespace CHS.DAL.Migrations
                         .HasPrecision(5, 2)
                         .HasColumnType("decimal(5,2)");
 
+                    b.Property<string>("GradeCap")
+                        .HasMaxLength(10)
+                        .HasColumnType("nvarchar(10)");
+
                     b.Property<decimal?>("GradePoints")
                         .HasPrecision(3, 2)
                         .HasColumnType("decimal(3,2)");
@@ -268,7 +278,7 @@ namespace CHS.DAL.Migrations
                         .HasPrecision(5, 2)
                         .HasColumnType("decimal(5,2)");
 
-                    b.Property<decimal?>("PreFinal")
+                    b.Property<decimal?>("PracticalExam")
                         .HasPrecision(5, 2)
                         .HasColumnType("decimal(5,2)");
 
@@ -483,6 +493,47 @@ namespace CHS.DAL.Migrations
                     b.HasIndex("ProcessedAt");
 
                     b.ToTable("OutboxMessages");
+                });
+
+            modelBuilder.Entity("CHS.DAL.Entities.PrerequisiteWaiver", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("CourseId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTimeOffset>("GrantedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("GrantedBy")
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<int>("RequiredCourseId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("StudentId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CourseId");
+
+                    b.HasIndex("RequiredCourseId");
+
+                    b.HasIndex("StudentId", "CourseId", "RequiredCourseId")
+                        .IsUnique();
+
+                    b.ToTable("PrerequisiteWaivers");
                 });
 
             modelBuilder.Entity("CHS.DAL.Entities.RefreshToken", b =>
@@ -793,6 +844,9 @@ namespace CHS.DAL.Migrations
                         .HasMaxLength(256)
                         .HasColumnType("nvarchar(256)");
 
+                    b.Property<int?>("FinalChanceFromSemesterId")
+                        .HasColumnType("int");
+
                     b.Property<string>("FullName")
                         .IsRequired()
                         .HasMaxLength(200)
@@ -824,12 +878,17 @@ namespace CHS.DAL.Migrations
                         .HasMaxLength(20)
                         .HasColumnType("nvarchar(20)");
 
+                    b.Property<int>("WarningCount")
+                        .HasColumnType("int");
+
                     b.HasKey("Id");
 
                     b.HasIndex("AdvisorId");
 
                     b.HasIndex("Email")
                         .IsUnique();
+
+                    b.HasIndex("FinalChanceFromSemesterId");
 
                     b.HasIndex("ProgramId");
 
@@ -857,6 +916,9 @@ namespace CHS.DAL.Migrations
                     b.Property<int>("EarnedHours")
                         .HasColumnType("int");
 
+                    b.Property<int>("Level")
+                        .HasColumnType("int");
+
                     b.Property<decimal>("SemesterGpa")
                         .HasPrecision(4, 2)
                         .HasColumnType("decimal(4,2)");
@@ -866,11 +928,50 @@ namespace CHS.DAL.Migrations
                         .HasMaxLength(20)
                         .HasColumnType("nvarchar(20)");
 
+                    b.Property<bool>("Warned")
+                        .HasColumnType("bit");
+
                     b.HasKey("StudentId", "SemesterId");
 
                     b.HasIndex("SemesterId");
 
                     b.ToTable("SemesterRecords");
+                });
+
+            modelBuilder.Entity("CHS.DAL.Entities.StudentSuspension", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTimeOffset>("ApprovedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("ApprovedBy")
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<int>("SemesterId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("StudentId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("SemesterId");
+
+                    b.HasIndex("StudentId", "SemesterId")
+                        .IsUnique();
+
+                    b.ToTable("StudentSuspensions");
                 });
 
             modelBuilder.Entity("CHS.DAL.Entities.StudyPlanCourse", b =>
@@ -1266,6 +1367,33 @@ namespace CHS.DAL.Migrations
                     b.Navigation("Department");
                 });
 
+            modelBuilder.Entity("CHS.DAL.Entities.PrerequisiteWaiver", b =>
+                {
+                    b.HasOne("CHS.DAL.Entities.Course", "Course")
+                        .WithMany()
+                        .HasForeignKey("CourseId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("CHS.DAL.Entities.Course", "RequiredCourse")
+                        .WithMany()
+                        .HasForeignKey("RequiredCourseId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("CHS.DAL.Entities.Student", "Student")
+                        .WithMany("PrerequisiteWaivers")
+                        .HasForeignKey("StudentId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Course");
+
+                    b.Navigation("RequiredCourse");
+
+                    b.Navigation("Student");
+                });
+
             modelBuilder.Entity("CHS.DAL.Entities.Section", b =>
                 {
                     b.HasOne("CHS.DAL.Entities.Course", "Course")
@@ -1319,6 +1447,11 @@ namespace CHS.DAL.Migrations
                         .HasForeignKey("AdvisorId")
                         .OnDelete(DeleteBehavior.Restrict);
 
+                    b.HasOne("CHS.DAL.Entities.Semester", "FinalChanceFromSemester")
+                        .WithMany()
+                        .HasForeignKey("FinalChanceFromSemesterId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("CHS.DAL.Entities.AcademicProgram", "Program")
                         .WithMany("Students")
                         .HasForeignKey("ProgramId")
@@ -1326,6 +1459,8 @@ namespace CHS.DAL.Migrations
                         .IsRequired();
 
                     b.Navigation("Advisor");
+
+                    b.Navigation("FinalChanceFromSemester");
 
                     b.Navigation("Program");
                 });
@@ -1342,6 +1477,25 @@ namespace CHS.DAL.Migrations
                         .WithMany("SemesterRecords")
                         .HasForeignKey("StudentId")
                         .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Semester");
+
+                    b.Navigation("Student");
+                });
+
+            modelBuilder.Entity("CHS.DAL.Entities.StudentSuspension", b =>
+                {
+                    b.HasOne("CHS.DAL.Entities.Semester", "Semester")
+                        .WithMany()
+                        .HasForeignKey("SemesterId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("CHS.DAL.Entities.Student", "Student")
+                        .WithMany("Suspensions")
+                        .HasForeignKey("StudentId")
+                        .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
                     b.Navigation("Semester");
@@ -1517,7 +1671,11 @@ namespace CHS.DAL.Migrations
 
                     b.Navigation("Holds");
 
+                    b.Navigation("PrerequisiteWaivers");
+
                     b.Navigation("SemesterRecords");
+
+                    b.Navigation("Suspensions");
 
                     b.Navigation("User");
                 });

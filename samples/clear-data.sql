@@ -27,6 +27,8 @@ DELETE FROM dbo.SectionMeetings;
 DELETE FROM dbo.Sections;
 DELETE FROM dbo.SemesterRecords;
 DELETE FROM dbo.Holds;
+DELETE FROM dbo.PrerequisiteWaivers;
+DELETE FROM dbo.StudentSuspensions;
 
 -- User accounts (they reference students and instructors)
 DELETE FROM dbo.AspNetUserRoles;

@@ -749,15 +749,15 @@ Content-Type: application/json
 GET {{api}}/sections/8/grades
 Authorization: Bearer {{drMona}}
 
-### Save grades (midterm /10, coursework /20, pre-final /10, final /60)  [changes data]
+### Save grades (theory course: midterm /20, coursework /20, final /60; the sheet's "limits" give each course's maximums)  [changes data]
 PUT {{api}}/sections/8/grades
 Authorization: Bearer {{drMona}}
 Content-Type: application/json
 
 {
   "grades": [
-    { "enrollmentId": 18, "midterm": 8, "coursework": 17, "preFinal": 8, "final": 55 },
-    { "enrollmentId": 19, "midterm": 7, "coursework": 14, "preFinal": 7, "final": 36 }
+    { "enrollmentId": 18, "midterm": 16, "coursework": 17, "final": 55 },
+    { "enrollmentId": 19, "midterm": 14, "coursework": 14, "final": 36 }
   ]
 }
 
@@ -779,7 +779,7 @@ Content-Type: application/json
 
 {
   "grades": [
-    { "enrollmentId": 19, "midterm": 7, "coursework": 15, "preFinal": 7, "final": 36 }
+    { "enrollmentId": 19, "midterm": 14, "coursework": 15, "final": 36 }
   ]
 }
 
@@ -809,12 +809,64 @@ Authorization: Bearer {{registrar}}
 Content-Type: application/json
 
 {
-  "midterm": 6,
+  "midterm": 11,
   "coursework": 12,
-  "preFinal": 5,
-  "final": 34,
+  "final": 40,
   "reason": "Committee re-marked question 4 of the final exam."
 }
+
+### Late withdrawal after the deadline: W with an accepted excuse, otherwise F  [changes data]
+POST {{api}}/enrollments/22/late-withdrawal
+Authorization: Bearer {{registrar}}
+Content-Type: application/json
+
+{ "excuseAccepted": true, "reason": "Board decision 14/2026: medical report accepted." }
+
+### Barred student's excuse accepted: the course becomes Incomplete (I)  [changes data]
+# Only works once the student is barred (4 absent weeks): record week 4 for enrollment 21 above first.
+POST {{api}}/enrollments/21/absence-excuse
+Authorization: Bearer {{registrar}}
+Content-Type: application/json
+
+{ "reason": "Board decision 15/2026: hospital stay." }
+
+### Withdraw a student from a whole semester  [changes data]
+POST {{api}}/students/3/semester-withdrawal
+Authorization: Bearer {{registrar}}
+Content-Type: application/json
+
+{ "semesterId": 4, "excuseAccepted": true, "reason": "Board decision 16/2026: family circumstances." }
+
+### Prerequisite waiver (bylaw art. 16): only for a prerequisite the student failed and has not passed since.
+# In the sample data Nour passed MTH101 on her retake, so this returns 409; it works for a student who still has the F.
+POST {{api}}/students/2/prerequisite-waivers
+Authorization: Bearer {{registrar}}
+Content-Type: application/json
+
+{ "courseId": 9, "requiredCourseId": 1, "reason": "Board decision 17/2026." }
+
+### Prerequisite waivers of a student
+GET {{api}}/students/2/prerequisite-waivers
+Authorization: Bearer {{registrar}}
+
+### Suspend a student's enrollment for a semester (at most 4)  [changes data]
+POST {{api}}/students/4/suspensions
+Authorization: Bearer {{registrar}}
+Content-Type: application/json
+
+{ "semesterId": 4, "reason": "Board decision 18/2026: military service." }
+
+### Suspensions of a student
+GET {{api}}/students/4/suspensions
+Authorization: Bearer {{registrar}}
+
+### Final chance for a dismissed student with 80% of the hours passed  [changes data]
+# Nobody in the sample data is dismissed, so this returns 409 here.
+POST {{api}}/students/2/final-chance
+Authorization: Bearer {{registrar}}
+Content-Type: application/json
+
+{ "semesterId": 4, "reason": "Board decision 19/2026." }
 
 
 ###############################################################################################

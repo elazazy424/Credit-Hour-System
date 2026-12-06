@@ -47,7 +47,10 @@ namespace CHS.BLL.Services
         internal static IQueryable<StudentDto> StudentProjection(IQueryable<Student> source) =>
             source.AsNoTracking().Select(s => new StudentDto(s.Id, s.StudentNumber, s.FullName, s.Email, s.Phone,
                 s.ProgramId, s.Program!.Name, s.AdvisorId, s.Advisor != null ? s.Advisor.FullName : null,
-                s.AdmissionYear, s.Status, s.CumulativeGpa, s.EarnedCreditHours, s.Standing));
+                s.AdmissionYear, s.Status, s.CumulativeGpa, s.EarnedCreditHours, s.Standing,
+                // Bylaw art. 28 levels (same thresholds as LevelPolicy, written out so SQL can compute them).
+                s.EarnedCreditHours >= 102 ? 4 : s.EarnedCreditHours >= 66 ? 3 : s.EarnedCreditHours >= 32 ? 2 : 1,
+                s.WarningCount));
 
         public Task<PagedResult<StudentDto>> GetStudentsAsync(StudentQuery query, PageRequest page, CancellationToken ct = default)
         {

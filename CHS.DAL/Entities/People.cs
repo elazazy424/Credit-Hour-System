@@ -29,11 +29,23 @@ namespace CHS.DAL.Entities
         public int EarnedCreditHours { get; set; }
         public AcademicStanding Standing { get; set; } = AcademicStanding.Good;
 
+        /// <summary>Academic warnings received so far (cached with the GPA).</summary>
+        public int WarningCount { get; set; }
+
+        /// <summary>
+        /// Set when the institute's board gives a student facing dismissal the final chance (two more regular semesters
+        /// and a summer to meet the graduation requirements). The semester the chance starts from.
+        /// </summary>
+        public int? FinalChanceFromSemesterId { get; set; }
+        public Semester? FinalChanceFromSemester { get; set; }
+
         public AppUser? User { get; set; }
 
         public ICollection<Enrollment> Enrollments { get; set; } = new List<Enrollment>();
         public ICollection<Hold> Holds { get; set; } = new List<Hold>();
         public ICollection<StudentSemesterRecord> SemesterRecords { get; set; } = new List<StudentSemesterRecord>();
+        public ICollection<PrerequisiteWaiver> PrerequisiteWaivers { get; set; } = new List<PrerequisiteWaiver>();
+        public ICollection<StudentSuspension> Suspensions { get; set; } = new List<StudentSuspension>();
     }
 
     public class Instructor

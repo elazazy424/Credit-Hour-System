@@ -46,7 +46,7 @@ namespace CHS.BLL.Dtos
     public sealed record RequisiteDto(int CourseId, string CourseCode, string CourseTitle, RequisiteType Type);
 
     public sealed record CourseDto(int Id, string Code, string Title, string? Description, int CreditHours, bool IsActive,
-        int DepartmentId, string DepartmentName, IReadOnlyList<RequisiteDto> Requisites);
+        bool HasPracticalExam, int DepartmentId, string DepartmentName, IReadOnlyList<RequisiteDto> Requisites);
 
     public sealed class CourseRequest
     {
@@ -56,6 +56,9 @@ namespace CHS.BLL.Dtos
         [Range(0, 12)] public int CreditHours { get; set; }
         [Range(1, int.MaxValue)] public int DepartmentId { get; set; }
         public bool IsActive { get; set; } = true;
+
+        /// <summary>A practical course: coursework is midterm 20 + practical exam 10 + continuous assessment 10.</summary>
+        public bool HasPracticalExam { get; set; }
     }
 
     public sealed class RequisiteRequest

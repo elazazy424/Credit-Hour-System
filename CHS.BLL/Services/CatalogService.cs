@@ -287,7 +287,7 @@ namespace CHS.BLL.Services
         #region Courses
         private IQueryable<CourseDto> CourseQuery(IQueryable<Course> source) =>
             source.AsNoTracking().Select(c => new CourseDto(c.Id, c.Code, c.Title, c.Description, c.CreditHours, c.IsActive,
-                c.DepartmentId, c.Department!.Name,
+                c.HasPracticalExam, c.DepartmentId, c.Department!.Name,
                 c.Requisites.Select(r => new RequisiteDto(r.RequiredCourseId, r.RequiredCourse!.Code, r.RequiredCourse.Title, r.Type)).ToList()));
 
         public Task<PagedResult<CourseDto>> GetCoursesAsync(CourseQuery query, PageRequest page, CancellationToken ct = default)
@@ -348,6 +348,9 @@ namespace CHS.BLL.Services
             if (id != null && course.CreditHours != request.CreditHours &&
                 await db.Enrollments.AnyAsync(e => e.Section!.CourseId == id && e.Status == EnrollmentStatus.Completed, ct))
                 return Result.Conflict("Credit hours cannot change after grades have been published for this course; create a new course instead.");
+            if (id != null && course.HasPracticalExam != request.HasPracticalExam &&
+                await db.Sections.AnyAsync(s => s.CourseId == id && s.GradeStatus != GradeStatus.NotEntered && s.GradeStatus != GradeStatus.Published, ct))
+                return Result.Conflict("Marks are being entered for this course; finish or clear them before changing whether it has a practical exam.");
 
             course.Code = code;
             course.Title = request.Title.Trim();
@@ -355,6 +358,7 @@ namespace CHS.BLL.Services
             course.CreditHours = request.CreditHours;
             course.DepartmentId = request.DepartmentId;
             course.IsActive = request.IsActive;
+            course.HasPracticalExam = request.HasPracticalExam;
             return null;
         }
 

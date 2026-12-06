@@ -67,6 +67,25 @@ namespace CHS.BLL.Services
             public required List<string> BlockingHolds { get; init; }
             public required int MaximumHours { get; init; }
 
+            /// <summary>Cumulative GPA, or null before the first graded semester.</summary>
+            public required decimal? CumulativeGpa { get; init; }
+            public required int Level { get; init; }
+            public required int RequiredHours { get; init; }
+
+            /// <summary>Graded attempts of each course (completed, or F after a late withdrawal), oldest first.</summary>
+            public required Dictionary<int, List<(LetterGrade Letter, decimal Points)>> History { get; init; }
+
+            /// <summary>Study-plan level of each course in the student's program.</summary>
+            public required Dictionary<int, int> PlanLevels { get; init; }
+
+            /// <summary>(Course, prerequisite) pairs the board waived for this student.</summary>
+            public required HashSet<(int CourseId, int RequiredCourseId)> Waivers { get; init; }
+
+            public required bool Suspended { get; init; }
+
+            /// <summary>Hours of improvement retakes (courses already passed with 2 points or more), taken or in progress.</summary>
+            public required int ImprovementHours { get; init; }
+
             public int RegisteredHours => Active.Sum(a => a.Hours);
             public bool RegistrationOpen => Today >= Semester.RegistrationStart && Today <= Semester.RegistrationEnd;
         }
@@ -79,8 +98,10 @@ namespace CHS.BLL.Services
                 return null;
 
             var completed = await db.Enrollments.AsNoTracking()
-                .Where(e => e.StudentId == studentId && e.Status == EnrollmentStatus.Completed)
-                .Select(e => new { e.Section!.CourseId, e.Letter })
+                .Where(e => e.StudentId == studentId &&
+                            (e.Status == EnrollmentStatus.Completed || (e.Status == EnrollmentStatus.Withdrawn && e.Letter == LetterGrade.F)))
+                .OrderBy(e => e.Section!.Semester!.StartDate)
+                .Select(e => new { e.Section!.CourseId, e.Section.Course!.CreditHours, e.Letter, e.GradePoints })
                 .ToListAsync(ct);
 
             var active = await db.Enrollments.AsNoTracking()
@@ -101,6 +122,34 @@ namespace CHS.BLL.Services
                 .ToListAsync(ct);
 
             var hasGpa = await db.SemesterRecords.AnyAsync(r => r.StudentId == studentId && r.AttemptedHours > 0, ct);
+            var requiredHours = await db.Programs.Where(p => p.Id == student.ProgramId).Select(p => p.RequiredCreditHours).FirstAsync(ct);
+            var planLevels = await db.StudyPlanCourses.AsNoTracking().Where(p => p.ProgramId == student.ProgramId)
+                .ToDictionaryAsync(p => p.CourseId, p => p.RecommendedLevel, ct);
+            var waivers = (await db.PrerequisiteWaivers.AsNoTracking().Where(w => w.StudentId == studentId)
+                .Select(w => new { w.CourseId, w.RequiredCourseId }).ToListAsync(ct))
+                .Select(w => (w.CourseId, w.RequiredCourseId)).ToHashSet();
+            var suspended = await db.StudentSuspensions.AnyAsync(x => x.StudentId == studentId && x.SemesterId == semesterId, ct);
+
+            var history = completed.Where(c => c.Letter != null).GroupBy(c => c.CourseId)
+                .ToDictionary(g => g.Key, g => g.Select(c => (c.Letter!.Value, c.GradePoints ?? 0m)).ToList());
+
+            // Improvement hours: every attempt of a course made after it was passed with 2 points or more.
+            var improvementHours = 0;
+            foreach (var course in completed.Where(c => c.Letter != null).GroupBy(c => c.CourseId))
+            {
+                var passedWell = false;
+                foreach (var attempt in course)
+                {
+                    if (passedWell)
+                        improvementHours += attempt.CreditHours;
+                    passedWell |= GradingPolicy.IsPassing(attempt.Letter) && attempt.GradePoints >= 2m;
+                }
+            }
+            improvementHours += active
+                .Where(a => history.TryGetValue(a.CourseId, out var h) && h.Any(x => GradingPolicy.IsPassing(x.Item1) && x.Item2 >= 2m))
+                .Sum(a => a.CreditHours);
+
+            decimal? gpa = hasGpa ? student.CumulativeGpa : null;
 
             return new StudentContext
             {
@@ -109,10 +158,19 @@ namespace CHS.BLL.Services
                 Today = options.Today(clock),
                 PassedCourseIds = completed.Where(c => GradingPolicy.IsPassing(c.Letter)).Select(c => c.CourseId).ToHashSet(),
                 AttemptedCourseIds = completed.Select(c => c.CourseId).ToHashSet(),
+                CumulativeGpa = gpa,
+                Level = LevelPolicy.For(student.EarnedCreditHours),
+                RequiredHours = requiredHours,
+                History = history,
+                PlanLevels = planLevels,
+                Waivers = waivers,
+                Suspended = suspended,
+                ImprovementHours = improvementHours,
                 Active = active.Select(a => (a.SectionId, a.CourseId, a.CreditHours, a.Code,
                     a.Meetings.Select(m => new TimeBlock(m.Day, m.StartTime, m.EndTime)).ToList())).ToList(),
                 BlockingHolds = holds,
-                MaximumHours = CreditHourPolicy.MaximumHours(hasGpa ? student.CumulativeGpa : null, semester.Term)
+                MaximumHours = CreditHourPolicy.MaximumHours(gpa, semester.Term,
+                    graduating: CreditHourPolicy.IsGraduating(requiredHours, student.EarnedCreditHours))
             };
         }
 
@@ -147,6 +205,8 @@ namespace CHS.BLL.Services
                 problems.Add(new(ProblemKind.Blocked, $"Student status is {c.Student.Status}."));
             foreach (var hold in c.BlockingHolds)
                 problems.Add(new(ProblemKind.Blocked, $"Registration hold - {hold}"));
+            if (c.Suspended)
+                problems.Add(new(ProblemKind.Blocked, $"Your enrollment is suspended for {c.Semester.Name}."));
             if (!c.RegistrationOpen)
                 problems.Add(new(ProblemKind.Blocked,
                     $"Registration for {c.Semester.Name} is open from {c.Semester.RegistrationStart:yyyy-MM-dd} to {c.Semester.RegistrationEnd:yyyy-MM-dd}."));
@@ -157,14 +217,19 @@ namespace CHS.BLL.Services
                 problems.Add(new(ProblemKind.Duplicate, $"Already enrolled in {s.CourseCode} this semester."));
             else if (c.PassedCourseIds.Contains(s.CourseId) && !confirmRetake)
                 problems.Add(new(ProblemKind.Requirement, $"{s.CourseCode} is already passed. Set IsRetake to retake it for a better grade."));
+            else if (c.PassedCourseIds.Contains(s.CourseId) && ImprovementProblem(c, s) is string improvement)
+                problems.Add(new(ProblemKind.Requirement, improvement));
 
             foreach (var (courseId, code, type) in s.Requisites)
             {
+                var takenNow = c.Active.Any(a => a.CourseId == courseId);
+                var waived = c.Waivers.Contains((s.CourseId, courseId));
                 var satisfied = c.PassedCourseIds.Contains(courseId) ||
-                                (type == RequisiteType.Corequisite && c.Active.Any(a => a.CourseId == courseId));
+                                ((type == RequisiteType.Corequisite || waived) && takenNow);
                 if (!satisfied)
-                    problems.Add(new(ProblemKind.Requirement, type == RequisiteType.Prerequisite
-                        ? $"Prerequisite {code} must be passed first."
+                    problems.Add(new(ProblemKind.Requirement,
+                        waived ? $"Register {code} first: under the board's waiver you take it in the same semester."
+                        : type == RequisiteType.Prerequisite ? $"Prerequisite {code} must be passed first."
                         : $"Corequisite {code} must be passed or taken this semester."));
             }
 
@@ -186,6 +251,48 @@ namespace CHS.BLL.Services
                 problems.Add(new(ProblemKind.Full, "Section is full. You can join the waitlist."));
 
             return problems;
+        }
+
+        /// <summary>
+        /// Bylaw art. 19 for retaking a course already passed. Null when allowed.
+        /// GPA below 2: only courses passed with under 2 points, at the student's level or one below.
+        /// Otherwise (improvement): only before the graduation requirements are met, within one level of the student's,
+        /// and at most 9 hours in all for courses passed with 2 points or more.
+        /// </summary>
+        private static string? ImprovementProblem(StudentContext c, SectionInfo s)
+        {
+            var bestPoints = c.History[s.CourseId].Where(a => GradingPolicy.IsPassing(a.Letter)).Max(a => a.Points);
+            c.PlanLevels.TryGetValue(s.CourseId, out var planLevel);
+            var courseLevel = LevelPolicy.OfCourse(s.CourseCode, planLevel);
+            var gpa = c.CumulativeGpa ?? 0m;
+
+            if (gpa < 2m)
+            {
+                if (bestPoints >= 2m)
+                    return $"With a cumulative GPA below 2.00 you can only retake courses passed with under 2 points; {s.CourseCode} was passed with {bestPoints:0.0}.";
+                if (courseLevel > c.Level || courseLevel < c.Level - 1)
+                    return $"{s.CourseCode} is a level {courseLevel} course; to raise your GPA you can retake courses of level {c.Level} or {Math.Max(1, c.Level - 1)}.";
+                return null;
+            }
+
+            if (c.Student.EarnedCreditHours >= c.RequiredHours)
+                return "You have completed the hours needed to graduate, so courses can no longer be retaken to improve the grade.";
+            if (Math.Abs(courseLevel - c.Level) > 1)
+                return $"{s.CourseCode} is a level {courseLevel} course; improvement retakes must be within one level of yours ({c.Level}).";
+            if (bestPoints >= 2m && c.ImprovementHours + s.CreditHours > RetakePolicy.MaximumImprovementHours)
+                return $"Improvement retakes of courses passed with 2 points or more are limited to {RetakePolicy.MaximumImprovementHours} hours; you have used {c.ImprovementHours}.";
+            return null;
+        }
+
+        /// <summary>The highest letter this attempt can earn (bylaw art. 19), from the student's history of the course.</summary>
+        private static LetterGrade? RetakeCap(StudentContext c, int courseId)
+        {
+            if (!c.History.TryGetValue(courseId, out var attempts))
+                return null;
+            var passes = attempts.Where(a => GradingPolicy.IsPassing(a.Letter)).ToList();
+            if (passes.Count == 0)
+                return RetakePolicy.FailedRetakeCap(attempts.Count(a => a.Letter == LetterGrade.F));
+            return (c.CumulativeGpa ?? 0m) < 2m && passes.Max(a => a.Points) < 2m ? RetakePolicy.LowPassRetakeCap : null;
         }
 
         private static Result FailureFrom(List<Problem> problems)
@@ -309,12 +416,14 @@ namespace CHS.BLL.Services
 
             enrollment.Status = needsApproval ? EnrollmentStatus.PendingApproval : EnrollmentStatus.Registered;
             enrollment.IsRetake = context.AttemptedCourseIds.Contains(section.CourseId);
+            enrollment.GradeCap = RetakeCap(context, section.CourseId);
             enrollment.RequestedAt = clock.GetUtcNow();
             enrollment.DecidedAt = needsApproval ? null : clock.GetUtcNow();
             enrollment.AdvisorComment = null;
-            enrollment.Midterm = enrollment.Coursework = enrollment.PreFinal = enrollment.Final = enrollment.Total = enrollment.GradePoints = null;
+            enrollment.Midterm = enrollment.Coursework = enrollment.PracticalExam = enrollment.Final = enrollment.Total = enrollment.GradePoints = null;
             enrollment.Letter = null;
             enrollment.ExamBarred = false;
+            enrollment.AbsenceExcused = false;
 
             // Stop waiting for other sections of the same course.
             var otherEntries = await db.WaitlistEntries
@@ -362,12 +471,24 @@ namespace CHS.BLL.Services
             }
             else if (today <= semester.WithdrawDeadline)
             {
+                // Bylaw art. 14: a withdrawal can't take the student below the minimum load of a regular semester.
+                if (semester.Term != Term.Summer)
+                {
+                    var registeredHours = await db.Enrollments
+                        .Where(e => e.StudentId == studentId && e.Section!.SemesterId == semester.Id && e.Status == EnrollmentStatus.Registered)
+                        .SumAsync(e => e.Section!.Course!.CreditHours, ct);
+                    var after = registeredHours - enrollment.Section.Course!.CreditHours;
+                    if (after < CreditHourPolicy.MinimumHours)
+                        return Result<EnrollmentDto>.Invalid(
+                            $"Withdrawing would leave you with {after} credit hours; the minimum is {CreditHourPolicy.MinimumHours}. Ask the registrar if the board allows an exception.");
+                }
                 enrollment.Status = EnrollmentStatus.Withdrawn;
                 enrollment.Letter = LetterGrade.W;
             }
             else
             {
-                return Result<EnrollmentDto>.Invalid($"The withdraw deadline ({semester.WithdrawDeadline:yyyy-MM-dd}) has passed.");
+                return Result<EnrollmentDto>.Invalid(
+                    $"The withdraw deadline ({semester.WithdrawDeadline:yyyy-MM-dd}) has passed. A late withdrawal is recorded by the registrar: W with an excuse the board accepts, otherwise F.");
             }
             enrollment.DecidedAt = clock.GetUtcNow();
 

@@ -4,19 +4,31 @@ using System.ComponentModel.DataAnnotations;
 
 namespace CHS.BLL.Dtos
 {
+    /// <summary>
+    /// One student's marks. AbsenceExcused: barred, but the board accepted the excuse, so the grade is I.
+    /// GradeCap: the highest letter this retake can earn (B+, C+, D+ or B), or null.
+    /// </summary>
     public sealed record GradeEntryDto(int EnrollmentId, int StudentId, string StudentNumber, string StudentName,
-        decimal? Midterm, decimal? Coursework, decimal? PreFinal, decimal? Final, decimal? Total,
-        string? Letter, decimal? GradePoints, int Absences, bool ExamBarred);
+        decimal? Midterm, decimal? Coursework, decimal? PracticalExam, decimal? Final, decimal? Total,
+        string? Letter, decimal? GradePoints, int Absences, bool ExamBarred, bool AbsenceExcused, string? GradeCap);
+
+    /// <summary>Most marks for each part of a course (bylaw art. 27).</summary>
+    public sealed record GradeLimitsDto(decimal Midterm, decimal Coursework, decimal? PracticalExam, decimal Final)
+    {
+        public static GradeLimitsDto For(bool hasPracticalExam) => new(GradingPolicy.MaxMidterm,
+            GradingPolicy.MaxCoursework(hasPracticalExam), hasPracticalExam ? GradingPolicy.MaxPracticalExam : null, GradingPolicy.MaxFinal);
+    }
 
     public sealed record GradeSheetDto(int SectionId, string CourseCode, string CourseTitle, string SectionCode,
-        string SemesterName, GradeStatus Status, IReadOnlyList<GradeEntryDto> Entries);
+        string SemesterName, GradeStatus Status, bool HasPracticalExam, GradeLimitsDto Limits, IReadOnlyList<GradeEntryDto> Entries);
 
+    /// <summary>Marks for one student. The course decides the limits: see <see cref="GradeLimitsDto"/>.</summary>
     public sealed class GradeInput
     {
         [Range(1, int.MaxValue)] public int EnrollmentId { get; set; }
-        [Range(typeof(decimal), "0", "10")] public decimal? Midterm { get; set; }
+        [Range(typeof(decimal), "0", "20")] public decimal? Midterm { get; set; }
         [Range(typeof(decimal), "0", "20")] public decimal? Coursework { get; set; }
-        [Range(typeof(decimal), "0", "10")] public decimal? PreFinal { get; set; }
+        [Range(typeof(decimal), "0", "10")] public decimal? PracticalExam { get; set; }
         [Range(typeof(decimal), "0", "60")] public decimal? Final { get; set; }
     }
 
@@ -27,9 +39,12 @@ namespace CHS.BLL.Dtos
 
     public sealed class GradeCorrectionRequest
     {
-        [Range(typeof(decimal), "0", "10")] public decimal Midterm { get; set; }
+        [Range(typeof(decimal), "0", "20")] public decimal Midterm { get; set; }
         [Range(typeof(decimal), "0", "20")] public decimal Coursework { get; set; }
-        [Range(typeof(decimal), "0", "10")] public decimal PreFinal { get; set; }
+
+        /// <summary>Only for a course with a practical exam.</summary>
+        [Range(typeof(decimal), "0", "10")] public decimal? PracticalExam { get; set; }
+
         [Range(typeof(decimal), "0", "60")] public decimal Final { get; set; }
 
         /// <summary>Why the published grade is being changed (kept in the audit log).</summary>

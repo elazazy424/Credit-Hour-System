@@ -170,17 +170,157 @@ namespace CHS.Tests
             Assert.Equal(ResultStatus.Conflict, (await Registration.JoinWaitlistAsync(student, u.AddSection(u.Math1, u.FallId))).Status);
         }
 
+        /// <summary>Enrolls the student in four 3-hour courses (12 hours) on different days; returns the first enrollment.</summary>
+        private async Task<int> FullLoadAsync(int student)
+        {
+            var first = await Enroll(student, u.AddSection(u.Math1, u.FallId, day: DayOfWeek.Sunday));
+            Assert.True((await Enroll(student, u.AddSection(u.Prog1, u.FallId, day: DayOfWeek.Monday))).Succeeded);
+            Assert.True((await Enroll(student, u.AddSection(u.Physics, u.FallId, day: DayOfWeek.Tuesday))).Succeeded);
+            Assert.True((await Enroll(student, u.AddSection(u.Art, u.FallId, day: DayOfWeek.Wednesday))).Succeeded);
+            return first.Value!.Enrollment.Id;
+        }
+
         [Fact]
         public async Task DropAfterAddDropDeadline_IsWithdrawalWithW()
         {
             var student = u.AddStudent("S1");
-            var enrolled = await Enroll(student, u.AddSection(u.Math1, u.FallId));
+            var enrollment = await FullLoadAsync(student);
             u.Clock.Now = new DateTimeOffset(2026, 10, 1, 9, 0, 0, TimeSpan.Zero);
 
-            var result = await Registration.DropAsync(student, enrolled.Value!.Enrollment.Id);
+            var result = await Registration.DropAsync(student, enrollment);
 
             Assert.Equal(EnrollmentStatus.Withdrawn, result.Value!.Status);
             Assert.Equal("W", result.Value.LetterGrade);
+        }
+
+        [Fact]
+        public async Task Withdrawal_CannotGoBelowNineHours()
+        {
+            var student = u.AddStudent("S1");
+            var enrollment = await FullLoadAsync(student);
+            u.Clock.Now = new DateTimeOffset(2026, 10, 1, 9, 0, 0, TimeSpan.Zero);
+            Assert.True((await Registration.DropAsync(student, enrollment)).Succeeded); // 12 → 9
+
+            using var db = u.NewContext();
+            var another = db.Enrollments.First(e => e.StudentId == student && e.Status == EnrollmentStatus.Registered).Id;
+            var result = await Registration.DropAsync(student, another);
+            Assert.Equal(ResultStatus.Invalid, result.Status);
+            Assert.Contains("minimum is 9", result.Message);
+        }
+
+        [Fact]
+        public async Task LateWithdrawal_WithoutExcuse_IsF()
+        {
+            var student = u.AddStudent("S1");
+            var enrolled = await Enroll(student, u.AddSection(u.Math1, u.FallId));
+            u.Clock.Now = new DateTimeOffset(2026, 12, 1, 9, 0, 0, TimeSpan.Zero);
+
+            var actions = u.Service<IAcademicActionsService>();
+            var result = await actions.LateWithdrawAsync(enrolled.Value!.Enrollment.Id, new LateWithdrawalRequest { Reason = "No excuse given" });
+
+            Assert.Equal("F", result.Value!.LetterGrade);
+            Assert.Equal(EnrollmentStatus.Withdrawn, result.Value.Status);
+        }
+
+        [Fact]
+        public async Task SemesterWithdrawal_WithExcuse_IsWInAll()
+        {
+            var student = u.AddStudent("S1");
+            await FullLoadAsync(student);
+
+            var result = await u.Service<IAcademicActionsService>().WithdrawSemesterAsync(student,
+                new SemesterWithdrawalRequest { SemesterId = u.FallId, ExcuseAccepted = true, Reason = "Medical report" });
+
+            Assert.Equal(4, result.Value!.Count);
+            Assert.All(result.Value, e => Assert.Equal("W", e.LetterGrade));
+        }
+
+        [Fact]
+        public async Task SuspendedSemester_BlocksRegistration_AndAtMostFour()
+        {
+            var student = u.AddStudent("S1");
+            var actions = u.Service<IAcademicActionsService>();
+            Assert.Equal(ResultStatus.Created, (await actions.SuspendAsync(student, new SuspensionRequest { SemesterId = u.FallId, Reason = "Military service" }, "registrar")).Status);
+            Assert.Equal(ResultStatus.Invalid, (await actions.SuspendAsync(student, new SuspensionRequest { SemesterId = u.SummerId, Reason = "Summer" }, "registrar")).Status);
+
+            var result = await Enroll(student, u.AddSection(u.Math1, u.FallId));
+            Assert.Equal(ResultStatus.Forbidden, result.Status);
+            Assert.Contains("suspended", result.Message);
+
+            using (var db = u.NewContext())
+            {
+                for (var year = 2020; year < 2023; year++)
+                {
+                    var semester = new Semester
+                    {
+                        Name = $"Fall {year}", Term = Term.Fall, Year = year, StartDate = new(year, 9, 1), EndDate = new(year, 12, 31),
+                        RegistrationStart = new(year, 8, 1), RegistrationEnd = new(year, 9, 10), AddDropDeadline = new(year, 9, 14), WithdrawDeadline = new(year, 11, 1)
+                    };
+                    db.Semesters.Add(semester);
+                    db.SaveChanges();
+                    db.StudentSuspensions.Add(new StudentSuspension { StudentId = student, SemesterId = semester.Id, Reason = "x", ApprovedAt = u.Clock.Now });
+                    db.SaveChanges();
+                }
+            }
+            Assert.Equal(ResultStatus.Conflict, (await actions.SuspendAsync(student, new SuspensionRequest { SemesterId = u.SpringId, Reason = "Fifth" }, "registrar")).Status);
+        }
+
+        [Fact]
+        public async Task WaivedPrerequisite_TakenTogether()
+        {
+            var student = u.AddStudent("S1");
+            u.AddCompleted(student, u.Math1, LetterGrade.F, 0m);
+            var math2 = u.AddSection(u.Math2, u.FallId, day: DayOfWeek.Monday);
+            Assert.Equal(ResultStatus.Invalid, (await Enroll(student, math2)).Status);
+
+            await u.Service<IAcademicActionsService>().GrantWaiverAsync(student,
+                new PrerequisiteWaiverRequest { CourseId = u.Math2, RequiredCourseId = u.Math1, Reason = "Board decision" }, "registrar");
+
+            var withoutPrerequisite = await Enroll(student, math2);
+            Assert.Equal(ResultStatus.Invalid, withoutPrerequisite.Status);
+            Assert.Contains("same semester", withoutPrerequisite.Message);
+
+            Assert.True((await Enroll(student, u.AddSection(u.Math1, u.FallId, day: DayOfWeek.Sunday))).Succeeded);
+            Assert.True((await Enroll(student, math2)).Succeeded);
+        }
+
+        [Fact]
+        public async Task Improvement_OfGoodPass_NeedsGpaOfTwo()
+        {
+            var student = u.AddStudent("S1");
+            u.AddCompleted(student, u.Math1, LetterGrade.B, 3.0m);
+            using (var db = u.NewContext())
+            {
+                db.Students.Find(student)!.CumulativeGpa = 1.8m;
+                db.SemesterRecords.Add(new StudentSemesterRecord { StudentId = student, SemesterId = u.SpringId, AttemptedHours = 3, CumulativeGpa = 1.8m });
+                db.SaveChanges();
+            }
+
+            var result = await Enroll(student, u.AddSection(u.Math1, u.FallId), retake: true);
+            Assert.Equal(ResultStatus.Invalid, result.Status);
+            Assert.Contains("below 2.00", result.Message);
+        }
+
+        [Fact]
+        public async Task Improvement_IsLimitedToNineHours()
+        {
+            var student = u.AddStudent("S1");
+            foreach (var course in new[] { u.Math1, u.Prog1, u.Physics, u.Art })
+                u.AddCompleted(student, course, LetterGrade.C, 2.0m);
+            foreach (var course in new[] { u.Math1, u.Prog1, u.Physics })
+                u.AddCompleted(student, course, LetterGrade.CPlus, 2.3m, u.SummerId);
+            using (var db = u.NewContext())
+            {
+                var s = db.Students.Find(student)!;
+                s.CumulativeGpa = 2.3m;
+                db.Programs.Find(u.ProgramId)!.RequiredCreditHours = 135;
+                db.SemesterRecords.Add(new StudentSemesterRecord { StudentId = student, SemesterId = u.SpringId, AttemptedHours = 12, CumulativeGpa = 2.3m });
+                db.SaveChanges();
+            }
+
+            var result = await Enroll(student, u.AddSection(u.Art, u.FallId), retake: true);
+            Assert.Equal(ResultStatus.Invalid, result.Status);
+            Assert.Contains("9 hours", result.Message);
         }
 
         [Fact]

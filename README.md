@@ -15,19 +15,27 @@ and degree audits. Built with ASP.NET Core 10, EF Core 10 and SQL Server.
 
 **Registration**
 - One call checks everything and says why: student status, holds, registration window, duplicates, retakes,
-  prerequisites/corequisites, credit-hour limit by GPA (21/18/12; summer 9/6), timetable clashes, seats
+  prerequisites/corequisites, credit-hour limit by GPA (21/18/15/12; first semester 18, graduating semester 21;
+  summer 9/6), retake rules, timetable clashes, seats, suspended semesters
 - Seats are taken with one atomic update, so a section is never oversold under load
 - Optional advisor approval; waitlists with automatic promotion when a seat frees up
-- Drop before the add/drop deadline, withdraw with **W** before the withdraw deadline
+- Drop before the add/drop deadline, withdraw with **W** before the withdraw deadline (not below 9 hours);
+  later withdrawals by the registrar give W with an accepted excuse, otherwise F
 - Holds (financial, disciplinary, ...) that block registration; the finance system can set them through an API
 
 **Grades and records**
 - Workflow: instructor draft → submit → department head approves (or returns) → registrar publishes → locked.
   Teaching assistants take attendance and enter marks; a lecturer of the section submits
 - Corrections after publishing need a reason and are recorded in the audit log
-- Weekly attendance; too many absences bar the student from the final exam
-- GPA with the best attempt of retaken courses; standing per semester: Good, Dean's List, Probation,
-  Final warning, Dismissed
+- Marks out of 100: final 60, midterm 20, and 20 of continuous assessment (or 10 plus a 10-mark practical exam
+  in practical courses); letters A+ (97%) … D (60%), F below 60%
+- Weekly attendance over 15 weeks; under 75% bars the student from the final (F, or I if the board accepts an excuse)
+- Retakes: a failed course is capped at B+, then C+, then D+; improvement retakes are limited (9 hours, levels,
+  GPA rules); the best attempt counts once
+- Levels by hours passed (32/66/102); academic warnings for regular semesters below 2.00 (not the first or summer);
+  dismissal after 6 warnings, or 4 in a row at level 1 (6 above); the board's final chance at 80% of the hours
+- Board decisions recorded by the registrar: prerequisite waivers, suspensions (at most 4 semesters),
+  semester withdrawals
 - Transcript and enrollment certificate as PDF; degree audit against the study plan
 
 **Platform**

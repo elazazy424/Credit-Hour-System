@@ -5,7 +5,7 @@ namespace CHS.BLL.Dtos
 {
     public sealed record StudentDto(int Id, string StudentNumber, string FullName, string Email, string? Phone,
         int ProgramId, string ProgramName, int? AdvisorId, string? AdvisorName, int AdmissionYear, StudentStatus Status,
-        decimal CumulativeGpa, int EarnedCreditHours, AcademicStanding Standing);
+        decimal CumulativeGpa, int EarnedCreditHours, AcademicStanding Standing, int Level, int WarningCount);
 
     /// <summary>Full record including sensitive fields; only for the student and staff.</summary>
     public sealed record StudentDetailsDto(StudentDto Summary, string? NationalId, DateOnly? DateOfBirth, bool HasActiveHolds);

@@ -1,4 +1,4 @@
-﻿using ClosedXML.Excel;
+using ClosedXML.Excel;
 using CHS.BLL.Dtos;
 using CHS.DAL;
 using CHS.DAL.Entities;
@@ -26,7 +26,7 @@ namespace CHS.BLL.Services
         public static readonly string[] StudentColumns =
             { "StudentNumber", "FullName", "Email", "NationalId", "DateOfBirth", "Phone", "ProgramCode", "AdvisorEmail", "AdmissionYear", "Status" };
 
-        public static readonly string[] CourseColumns = { "Code", "Title", "Description", "CreditHours", "DepartmentCode", "IsActive" };
+        public static readonly string[] CourseColumns = { "Code", "Title", "Description", "CreditHours", "DepartmentCode", "IsActive", "HasPracticalExam" };
 
         private readonly AppDbContext db;
         private readonly IOutbox outbox;
@@ -170,6 +170,12 @@ namespace CHS.BLL.Services
                     else rowErrors.Add("IsActive must be true or false.");
                 }
 
+                if (row.GetOrNull("HasPracticalExam") is string practical)
+                {
+                    if (bool.TryParse(practical, out var hasPractical)) request.HasPracticalExam = hasPractical;
+                    else rowErrors.Add("HasPracticalExam must be true or false.");
+                }
+
                 rowErrors.AddRange(Validate(request));
                 if (!seen.Add(request.Code))
                     rowErrors.Add($"Code {request.Code} appears more than once in the file.");
@@ -200,6 +206,7 @@ namespace CHS.BLL.Services
                 course.CreditHours = request.CreditHours;
                 course.DepartmentId = request.DepartmentId;
                 course.IsActive = request.IsActive;
+                course.HasPracticalExam = request.HasPracticalExam;
             }
 
             return await FinishAsync(created, updated, errors, dryRun, "courses", ct);
