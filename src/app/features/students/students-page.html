@@ -103,6 +103,8 @@
           <div><span>{{ 'students.gpa' | t }}</span><strong class="ltr">{{ i18n.number(d.summary.cumulativeGpa) }}</strong></div>
           <div><span>{{ 'students.hours' | t }}</span><strong>{{ d.summary.earnedCreditHours }}</strong></div>
           <div><span>{{ 'students.standing' | t }}</span><strong>{{ 'standing.' + d.summary.standing | t }}</strong></div>
+          <div><span>{{ 'students.level' | t }}</span><strong>{{ d.summary.level }}</strong></div>
+          <div><span>{{ 'students.warnings' | t }}</span><strong class="ltr">{{ d.summary.warningCount }} / 6</strong></div>
         </div>
         @if (d.hasActiveHolds) {
           <p class="chip bad hold"><mat-icon inline>block</mat-icon> {{ 'students.hasHolds' | t }}</p>
@@ -185,6 +187,10 @@
           <button mat-flat-button type="submit" [disabled]="saving()">{{ 'common.save' | t }}</button>
         </div>
       </form>
+
+      @if (editing(); as d) {
+        <app-student-decisions [student]="d.summary" (changed)="refresh(d.summary.id)" />
+      }
     }
   </mat-drawer>
 </mat-drawer-container>

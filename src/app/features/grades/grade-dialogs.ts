@@ -4,7 +4,12 @@ import { MatButtonModule } from '@angular/material/button';
 import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
-import { GradeCorrectionRequest, GradeEntry } from '../../core/models';
+import { GradeCorrectionRequest, GradeEntry, GradeLimits } from '../../core/models';
+
+export interface GradeCorrectionData {
+  entry: GradeEntry;
+  limits: GradeLimits;
+}
 import { TranslatePipe } from '../../i18n/i18n.service';
 
 /** Asks for the comment sent back to the instructor when grades are returned. */
@@ -54,21 +59,24 @@ export class ReturnGradesDialog {
       <p>{{ entry.studentName }} · <span class="ltr">{{ entry.studentNumber }}</span></p>
       <form [formGroup]="form" class="marks">
         <mat-form-field>
-          <mat-label>{{ 'grades.midterm' | t }} (10)</mat-label>
-          <input matInput type="number" formControlName="midterm" min="0" max="10" />
+          <mat-label>{{ 'grades.midterm' | t }} ({{ limits.midterm }})</mat-label>
+          <input matInput type="number" formControlName="midterm" min="0" [max]="limits.midterm" />
         </mat-form-field>
         <mat-form-field>
-          <mat-label>{{ 'grades.coursework' | t }} (20)</mat-label>
-          <input matInput type="number" formControlName="coursework" min="0" max="20" />
+          <mat-label>{{ 'grades.coursework' | t }} ({{ limits.coursework }})</mat-label>
+          <input matInput type="number" formControlName="coursework" min="0" [max]="limits.coursework" />
         </mat-form-field>
+        @if (limits.practicalExam !== null) {
+          <mat-form-field>
+            <mat-label>{{ 'grades.practicalExam' | t }} ({{ limits.practicalExam }})</mat-label>
+            <input matInput type="number" formControlName="practicalExam" min="0" [max]="limits.practicalExam" />
+          </mat-form-field>
+        }
         <mat-form-field>
-          <mat-label>{{ 'grades.preFinal' | t }} (10)</mat-label>
-          <input matInput type="number" formControlName="preFinal" min="0" max="10" />
+          <mat-label>{{ 'grades.final' | t }} ({{ limits.final }})</mat-label>
+          <input matInput type="number" formControlName="final" min="0" [max]="limits.final" />
         </mat-form-field>
-        <mat-form-field>
-          <mat-label>{{ 'grades.final' | t }} (60)</mat-label>
-          <input matInput type="number" formControlName="final" min="0" max="60" />
-        </mat-form-field>
+        @if (entry.gradeCap) { <p class="hint full">{{ 'grades.capHint' | t: { cap: entry.gradeCap } }}</p> }
         <mat-form-field class="reason">
           <mat-label>{{ 'grades.reason' | t }}</mat-label>
           <textarea matInput formControlName="reason" rows="2"></textarea>
@@ -84,19 +92,26 @@ export class ReturnGradesDialog {
   `,
   styles: `
     .marks { display: grid; grid-template-columns: 1fr 1fr; gap: 0 12px; }
-    .reason { grid-column: 1 / -1; }
+    .reason, .full { grid-column: 1 / -1; }
+    .hint { margin: 0 0 8px; font: var(--mat-sys-body-small); color: var(--mat-sys-on-surface-variant); }
     .error { color: var(--mat-sys-error); font: var(--mat-sys-body-small); }
   `,
 })
 export class GradeCorrectionDialog {
-  protected readonly entry = inject<GradeEntry>(MAT_DIALOG_DATA);
+  private readonly data = inject<GradeCorrectionData>(MAT_DIALOG_DATA);
+  protected readonly entry = this.data.entry;
+  protected readonly limits = this.data.limits;
   private readonly ref = inject<MatDialogRef<GradeCorrectionDialog, GradeCorrectionRequest>>(MatDialogRef);
-  protected readonly form = inject(FormBuilder).nonNullable.group({
-    midterm: [this.entry.midterm ?? 0, [Validators.required, Validators.min(0), Validators.max(10)]],
-    coursework: [this.entry.coursework ?? 0, [Validators.required, Validators.min(0), Validators.max(20)]],
-    preFinal: [this.entry.preFinal ?? 0, [Validators.required, Validators.min(0), Validators.max(10)]],
-    final: [this.entry.final ?? 0, [Validators.required, Validators.min(0), Validators.max(60)]],
-    reason: ['', [Validators.required, Validators.minLength(10), Validators.maxLength(500)]],
+  private readonly fb = inject(FormBuilder).nonNullable;
+  private mark(value: number | null, max: number) {
+    return this.fb.control(value ?? 0, [Validators.required, Validators.min(0), Validators.max(max)]);
+  }
+  protected readonly form = this.fb.group({
+    midterm: this.mark(this.entry.midterm, this.limits.midterm),
+    coursework: this.mark(this.entry.coursework, this.limits.coursework),
+    practicalExam: this.mark(this.entry.practicalExam, this.limits.practicalExam ?? 0),
+    final: this.mark(this.entry.final, this.limits.final),
+    reason: this.fb.control('', [Validators.required, Validators.minLength(10), Validators.maxLength(500)]),
   });
 
   protected submit(): void {
@@ -105,6 +120,10 @@ export class GradeCorrectionDialog {
       return;
     }
     const value = this.form.getRawValue();
-    this.ref.close({ ...value, reason: value.reason.trim() });
+    this.ref.close({
+      ...value,
+      practicalExam: this.limits.practicalExam === null ? null : value.practicalExam,
+      reason: value.reason.trim(),
+    });
   }
 }

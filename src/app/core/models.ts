@@ -10,7 +10,8 @@ export type MeetingType = 'Lecture' | 'Lab' | 'Tutorial';
 export type DayOfWeek = 'Sunday' | 'Monday' | 'Tuesday' | 'Wednesday' | 'Thursday' | 'Friday' | 'Saturday';
 
 export const STUDENT_STATUSES: StudentStatus[] = ['Active', 'Suspended', 'Dismissed', 'Graduated', 'Withdrawn'];
-export const STANDINGS: AcademicStanding[] = ['Good', 'DeansList', 'Probation', 'FinalWarning', 'Dismissed'];
+/** Standings the system gives now. DeansList stays in the type for older records only. */
+export const STANDINGS: AcademicStanding[] = ['Good', 'Probation', 'FinalWarning', 'Dismissed'];
 
 export interface PagedResult<T> {
   items: T[];
@@ -82,6 +83,8 @@ export interface Course {
   description: string | null;
   creditHours: number;
   isActive: boolean;
+  /** Practical course: coursework 10 plus a 10-mark practical exam (bylaw art. 27). */
+  hasPracticalExam: boolean;
   departmentId: number;
   departmentName: string;
   requisites: Requisite[];
@@ -94,6 +97,7 @@ export interface CourseRequest {
   creditHours: number;
   departmentId: number;
   isActive: boolean;
+  hasPracticalExam: boolean;
 }
 
 export interface Instructor {
@@ -120,6 +124,10 @@ export interface Student {
   cumulativeGpa: number;
   earnedCreditHours: number;
   standing: AcademicStanding;
+  /** 1–4, from the hours passed (32 / 66 / 102). */
+  level: number;
+  /** Academic warnings received so far (dismissal at 6). */
+  warningCount: number;
 }
 
 export interface StudentDetails {
@@ -312,13 +320,25 @@ export interface GradeEntry {
   studentName: string;
   midterm: number | null;
   coursework: number | null;
-  preFinal: number | null;
+  practicalExam: number | null;
   final: number | null;
   total: number | null;
   letter: string | null;
   gradePoints: number | null;
   absences: number;
   examBarred: boolean;
+  /** The board accepted the barred student's excuse: the grade is I. */
+  absenceExcused: boolean;
+  /** The best letter this retake can earn, if capped. */
+  gradeCap: string | null;
+}
+
+/** Most marks for each part; practicalExam is null for courses without one. */
+export interface GradeLimits {
+  midterm: number;
+  coursework: number;
+  practicalExam: number | null;
+  final: number;
 }
 
 export interface GradeSheet {
@@ -328,14 +348,63 @@ export interface GradeSheet {
   sectionCode: string;
   semesterName: string;
   status: GradeStatus;
+  hasPracticalExam: boolean;
+  limits: GradeLimits;
   entries: GradeEntry[];
 }
 
 export interface GradeCorrectionRequest {
   midterm: number;
   coursework: number;
-  preFinal: number;
+  practicalExam: number | null;
   final: number;
+  reason: string;
+}
+
+// Board decisions recorded by the registrar (bylaw arts. 10, 14, 16, 18, 20)
+
+export interface PrerequisiteWaiver {
+  id: number;
+  studentId: number;
+  courseId: number;
+  courseCode: string;
+  requiredCourseId: number;
+  requiredCourseCode: string;
+  reason: string;
+  grantedAt: string;
+  grantedBy: string | null;
+}
+
+export interface Suspension {
+  id: number;
+  studentId: number;
+  semesterId: number;
+  semesterName: string;
+  reason: string;
+  approvedAt: string;
+  approvedBy: string | null;
+}
+
+export interface LateWithdrawalRequest {
+  excuseAccepted: boolean;
+  reason: string;
+}
+
+export interface SemesterWithdrawalRequest {
+  semesterId: number;
+  excuseAccepted: boolean;
+  reason: string;
+}
+
+export interface PrerequisiteWaiverRequest {
+  courseId: number;
+  requiredCourseId: number;
+  reason: string;
+}
+
+/** Used for suspensions and the final chance (the first semester of the chance). */
+export interface SemesterDecisionRequest {
+  semesterId: number;
   reason: string;
 }
 

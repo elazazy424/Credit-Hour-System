@@ -119,6 +119,8 @@
           @if (form.controls.departmentId.invalid) { <mat-error>{{ 'validation.required' | t }}</mat-error> }
         </mat-form-field>
         <mat-slide-toggle formControlName="isActive">{{ 'courses.offered' | t }}</mat-slide-toggle>
+        <mat-slide-toggle formControlName="hasPracticalExam">{{ 'courses.practical' | t }}</mat-slide-toggle>
+        <p class="hint">{{ 'courses.practicalHint' | t }}</p>
 
         <div class="drawer-actions">
           @if (editing()) {

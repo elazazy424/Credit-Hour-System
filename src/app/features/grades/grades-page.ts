@@ -18,7 +18,7 @@ import { SemesterService } from '../../core/semester.service';
 import { I18nService, TranslatePipe } from '../../i18n/i18n.service';
 import { confirmAction } from '../../shared/confirm-dialog';
 import { matches, runRequest } from '../../shared/run';
-import { GradeCorrectionDialog, ReturnGradesDialog } from './grade-dialogs';
+import { GradeCorrectionData, GradeCorrectionDialog, ReturnGradesDialog } from './grade-dialogs';
 
 @Component({
   selector: 'app-grades-page',
@@ -31,7 +31,8 @@ import { GradeCorrectionDialog, ReturnGradesDialog } from './grade-dialogs';
   styles: `
     .status-filter { margin-bottom: 12px; }
     .barred { color: var(--mat-sys-error); }
-    .letter { font-weight: 600; }
+    .letter { font-weight: 600; white-space: nowrap; }
+    .cap { margin-inline-start: 4px; font: var(--mat-sys-label-small); color: var(--mat-sys-on-surface-variant); }
     .sheet-actions { display: flex; gap: 8px; flex-wrap: wrap; margin: 8px 0 16px; }
   `,
 })
@@ -133,7 +134,10 @@ export class GradesPage {
     const sheet = this.sheet();
     if (!sheet) return;
     this.dialog
-      .open<GradeCorrectionDialog, GradeEntry, GradeCorrectionRequest>(GradeCorrectionDialog, { data: entry, width: '480px' })
+      .open<GradeCorrectionDialog, GradeCorrectionData, GradeCorrectionRequest>(GradeCorrectionDialog, {
+        data: { entry, limits: sheet.limits },
+        width: '480px',
+      })
       .afterClosed()
       .pipe(
         filter((request): request is GradeCorrectionRequest => !!request),
@@ -153,6 +157,15 @@ export class GradesPage {
           this.notify.error(e);
         },
       });
+  }
+
+  /** "Midterm 20 · Coursework 20 · Final 60" for this course. */
+  protected limitsText(sheet: GradeSheet): string {
+    const l = sheet.limits;
+    const parts: [string, number | null][] = [
+      ['grades.midterm', l.midterm], ['grades.coursework', l.coursework], ['grades.practicalExam', l.practicalExam], ['grades.final', l.final],
+    ];
+    return parts.filter(([, max]) => max !== null).map(([key, max]) => `${this.i18n.t(key)} ${max}`).join(' · ');
   }
 
   protected mark(value: number | null): string {

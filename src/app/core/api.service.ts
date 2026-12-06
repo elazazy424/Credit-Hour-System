@@ -5,7 +5,8 @@ import {
   AssignUserRequest, AuditEntry, Course, CourseRequest, Department, DepartmentRequest, Enrollment, Faculty, FacultyRequest,
   GradeCorrectionRequest, GradeEntry, GradeSheet, Instructor, InstructorRequest, Meeting, MeetingRequest, PagedResult, Program,
   ProgramRequest, RegisterRequest, RequisiteType, Room, RoomRequest, Section, SectionRequest, Semester, SemesterRequest, Student,
-  StudentDetails, StudentRequest, StudyPlanCourse, StudyPlanCourseRequest, UserInfo,
+  StudentDetails, StudentRequest, StudyPlanCourse, StudyPlanCourseRequest, UserInfo, LateWithdrawalRequest, PrerequisiteWaiver,
+  PrerequisiteWaiverRequest, SemesterDecisionRequest, SemesterWithdrawalRequest, Suspension,
 } from './models';
 
 export const API = '/api/v1';
@@ -269,6 +270,53 @@ export class ApiService {
 
   correctGrade(enrollmentId: number, request: GradeCorrectionRequest): Observable<GradeEntry> {
     return this.http.put<GradeEntry>(`${API}/enrollments/${enrollmentId}/grade-correction`, request);
+  }
+
+  // Board decisions (registrar)
+  studentEnrollments(studentId: number): Observable<Enrollment[]> {
+    return allPages((page) =>
+      this.http.get<PagedResult<Enrollment>>(`${API}/students/${studentId}/enrollments`, { params: query({ page, pageSize: MAX_PAGE_SIZE }) }),
+    );
+  }
+
+  lateWithdrawal(enrollmentId: number, request: LateWithdrawalRequest): Observable<Enrollment> {
+    return this.http.post<Enrollment>(`${API}/enrollments/${enrollmentId}/late-withdrawal`, request);
+  }
+
+  excuseAbsence(enrollmentId: number, reason: string): Observable<GradeEntry> {
+    return this.http.post<GradeEntry>(`${API}/enrollments/${enrollmentId}/absence-excuse`, { reason });
+  }
+
+  semesterWithdrawal(studentId: number, request: SemesterWithdrawalRequest): Observable<Enrollment[]> {
+    return this.http.post<Enrollment[]>(`${API}/students/${studentId}/semester-withdrawal`, request);
+  }
+
+  waivers(studentId: number): Observable<PrerequisiteWaiver[]> {
+    return this.http.get<PrerequisiteWaiver[]>(`${API}/students/${studentId}/prerequisite-waivers`);
+  }
+
+  grantWaiver(studentId: number, request: PrerequisiteWaiverRequest): Observable<PrerequisiteWaiver> {
+    return this.http.post<PrerequisiteWaiver>(`${API}/students/${studentId}/prerequisite-waivers`, request);
+  }
+
+  revokeWaiver(studentId: number, waiverId: number): Observable<void> {
+    return this.http.delete<void>(`${API}/students/${studentId}/prerequisite-waivers/${waiverId}`);
+  }
+
+  suspensions(studentId: number): Observable<Suspension[]> {
+    return this.http.get<Suspension[]>(`${API}/students/${studentId}/suspensions`);
+  }
+
+  suspend(studentId: number, request: SemesterDecisionRequest): Observable<Suspension> {
+    return this.http.post<Suspension>(`${API}/students/${studentId}/suspensions`, request);
+  }
+
+  cancelSuspension(studentId: number, suspensionId: number): Observable<void> {
+    return this.http.delete<void>(`${API}/students/${studentId}/suspensions/${suspensionId}`);
+  }
+
+  finalChance(studentId: number, request: SemesterDecisionRequest): Observable<Student> {
+    return this.http.post<Student>(`${API}/students/${studentId}/final-chance`, request);
   }
 
   // Users and audit

@@ -69,6 +69,7 @@
           <div><span>{{ 'shell.semester' | t }}</span><strong>{{ g.semesterName }}</strong></div>
         </div>
         <p class="hint">{{ 'grades.statusHelp.' + g.status | t }}</p>
+        <p class="hint">{{ 'grades.limitsLabel' | t }}: {{ limitsText(g) }}</p>
         <div class="sheet-actions">
           @if (g.status === 'Approved') {
             <button mat-flat-button (click)="publish()" [disabled]="busy()"><mat-icon>publish</mat-icon>{{ 'dashboard.publish' | t }}</button>
@@ -87,7 +88,9 @@
                 <th>{{ 'students.name' | t }}</th>
                 <th class="num" [matTooltip]="'grades.midterm' | t">{{ 'grades.midtermShort' | t }}</th>
                 <th class="num" [matTooltip]="'grades.coursework' | t">{{ 'grades.courseworkShort' | t }}</th>
-                <th class="num" [matTooltip]="'grades.preFinal' | t">{{ 'grades.preFinalShort' | t }}</th>
+                @if (g.hasPracticalExam) {
+                  <th class="num" [matTooltip]="'grades.practicalExam' | t">{{ 'grades.practicalExamShort' | t }}</th>
+                }
                 <th class="num" [matTooltip]="'grades.final' | t">{{ 'grades.finalShort' | t }}</th>
                 <th class="num">{{ 'grades.total' | t }}</th>
                 <th>{{ 'grades.letter' | t }}</th>
@@ -102,10 +105,14 @@
                   <td>{{ e.studentName }}</td>
                   <td class="num">{{ mark(e.midterm) }}</td>
                   <td class="num">{{ mark(e.coursework) }}</td>
-                  <td class="num">{{ mark(e.preFinal) }}</td>
+                  @if (g.hasPracticalExam) { <td class="num">{{ mark(e.practicalExam) }}</td> }
                   <td class="num">{{ mark(e.final) }}</td>
                   <td class="num">{{ mark(e.total) }}</td>
-                  <td class="letter ltr">{{ e.letter ?? '—' }}</td>
+                  <td class="letter">
+                    <span class="ltr">{{ e.letter ?? '—' }}</span>
+                    @if (e.absenceExcused) { <mat-icon inline [matTooltip]="'grades.excused' | t">event_available</mat-icon> }
+                    @if (e.gradeCap) { <span class="cap ltr" [matTooltip]="'grades.capHint' | t: { cap: e.gradeCap }">≤{{ e.gradeCap }}</span> }
+                  </td>
                   <td class="num" [class.barred]="e.examBarred" [matTooltip]="e.examBarred ? ('grades.barred' | t) : ''">{{ e.absences }}</td>
                   @if (g.status === 'Published') {
                     <td>

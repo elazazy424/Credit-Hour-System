@@ -73,6 +73,7 @@ export class CoursesPage implements OnInit {
     creditHours: [3, [Validators.required, Validators.min(0), Validators.max(12)]],
     departmentId: [null as number | null, Validators.required],
     isActive: [true],
+    hasPracticalExam: [false],
   });
   protected readonly requisiteForm = this.fb.group({
     requiredCourseId: [null as number | null, Validators.required],
@@ -109,6 +110,7 @@ export class CoursesPage implements OnInit {
       creditHours: course?.creditHours ?? 3,
       departmentId: course?.departmentId ?? this.filter().departmentId,
       isActive: course?.isActive ?? true,
+      hasPracticalExam: course?.hasPracticalExam ?? false,
     });
     this.requisiteForm.reset({ requiredCourseId: null, type: 'Prerequisite' });
     this.panelOpen.set(true);

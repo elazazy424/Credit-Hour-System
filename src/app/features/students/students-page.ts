@@ -20,6 +20,7 @@ import { NotifyService } from '../../core/notify.service';
 import { I18nService, TranslatePipe } from '../../i18n/i18n.service';
 import { confirmAction } from '../../shared/confirm-dialog';
 import { ListState } from '../../shared/list-state';
+import { StudentDecisions } from './student-decisions';
 
 interface StudentFilter {
   search: string;
@@ -35,7 +36,7 @@ interface StudentFilter {
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     ReactiveFormsModule, MatButtonModule, MatFormFieldModule, MatIconModule, MatInputModule, MatPaginatorModule,
-    MatProgressBarModule, MatSelectModule, MatSidenavModule, MatTableModule, TranslatePipe,
+    MatProgressBarModule, MatSelectModule, MatSidenavModule, MatTableModule, StudentDecisions, TranslatePipe,
   ],
   templateUrl: './students-page.html',
 })
@@ -102,7 +103,7 @@ export class StudentsPage implements OnInit {
   }
 
   protected standingClass(standing: AcademicStanding): string {
-    return standing === 'DeansList' ? 'good' : standing === 'Probation' || standing === 'FinalWarning' ? 'warn' : standing === 'Dismissed' ? 'bad' : '';
+    return standing === 'Good' || standing === 'DeansList' ? 'good' : standing === 'Probation' || standing === 'FinalWarning' ? 'warn' : standing === 'Dismissed' ? 'bad' : '';
   }
 
   protected openNew(): void {
@@ -129,6 +130,12 @@ export class StudentsPage implements OnInit {
       },
       error: (e: unknown) => this.notify.error(e),
     });
+  }
+
+  /** After a board decision: the GPA, standing and status may have changed. */
+  protected refresh(id: number): void {
+    this.list.reload();
+    this.api.student(id).subscribe({ next: (details) => this.editing.set(details), error: (e: unknown) => this.notify.error(e) });
   }
 
   protected close(): void {
