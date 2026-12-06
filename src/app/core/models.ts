@@ -166,7 +166,7 @@ export interface Course {
   departmentName: string;
 }
 
-/** One student's marks. Limits: midterm 10, coursework 20, pre-final 10, final 60. */
+/** One student's marks. The sheet's limits say the most for each part. */
 export interface GradeEntry {
   enrollmentId: number;
   studentId: number;
@@ -174,13 +174,25 @@ export interface GradeEntry {
   studentName: string;
   midterm: number | null;
   coursework: number | null;
-  preFinal: number | null;
+  practicalExam: number | null;
   final: number | null;
   total: number | null;
   letter: string | null;
   gradePoints: number | null;
   absences: number;
   examBarred: boolean;
+  /** The board accepted the barred student's excuse: the grade is I (incomplete). */
+  absenceExcused: boolean;
+  /** The best letter a retake can earn (B+, C+, D+ or B), if any. */
+  gradeCap: string | null;
+}
+
+/** Most marks for each part (bylaw art. 27). practicalExam is null for courses without a practical exam. */
+export interface GradeLimits {
+  midterm: number;
+  coursework: number;
+  practicalExam: number | null;
+  final: number;
 }
 
 export interface GradeSheet {
@@ -190,6 +202,8 @@ export interface GradeSheet {
   sectionCode: string;
   semesterName: string;
   status: GradeStatus;
+  hasPracticalExam: boolean;
+  limits: GradeLimits;
   entries: GradeEntry[];
 }
 
@@ -197,7 +211,7 @@ export interface GradeInput {
   enrollmentId: number;
   midterm: number | null;
   coursework: number | null;
-  preFinal: number | null;
+  practicalExam: number | null;
   final: number | null;
 }
 

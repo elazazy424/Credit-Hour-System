@@ -13,7 +13,7 @@ import { commentDialog } from '../../shared/comment-dialog';
 import { confirmAction } from '../../shared/confirm-dialog';
 import { gradeStatusClass } from '../../shared/labels';
 import { runRequest } from '../../shared/run';
-import { PARTS } from '../sections/grades-panel';
+import { limitsText, partsOf } from '../sections/grades-panel';
 
 /** A department head reviews a submitted grade sheet: approve it for the registrar, or return it with a comment. */
 @Component({
@@ -29,7 +29,7 @@ import { PARTS } from '../sections/grades-panel';
         <h1 class="page-title"><span dir="auto"><span class="ltr">{{ sh.courseCode }}</span> · {{ sh.courseTitle }}</span></h1>
         <span [class]="gradeStatusClass(sh.status)">{{ 'gradeStatus.' + sh.status | t }}</span>
       </div>
-      <p class="muted">{{ sh.semesterName }} · {{ 'common.section' | t }} <span class="ltr">{{ sh.sectionCode }}</span></p>
+      <p class="muted">{{ sh.semesterName }} · {{ 'common.section' | t }} <span class="ltr">{{ sh.sectionCode }}</span> · {{ limits() }}</p>
 
       <div class="stats">
         <div class="stat"><span>{{ 'approvals.students' | t }}</span><strong>{{ sh.entries.length }}</strong></div>
@@ -41,14 +41,19 @@ import { PARTS } from '../sections/grades-panel';
         <table class="mini-table">
           <thead><tr>
             <th>{{ 'grades.student' | t }}</th>
-            @for (p of parts; track p.key) { <th class="num part">{{ 'grades.' + p.key | t }}</th> }
+            @for (p of parts(); track p.key) { <th class="num part">{{ 'grades.' + p.key | t }}</th> }
             <th class="num">{{ 'grades.total' | t }}</th><th class="num">{{ 'grades.letter' | t }}</th>
           </tr></thead>
           <tbody>
             @for (e of sh.entries; track e.enrollmentId) {
               <tr>
-                <td>{{ e.studentName }} @if (e.examBarred) { <span class="chip bad">{{ 'attendance.barred' | t }}</span> }</td>
-                @for (p of parts; track p.key) { <td class="num ltr part">{{ e[p.key] ?? '—' }}</td> }
+                <td>
+                  {{ e.studentName }}
+                  @if (e.absenceExcused) { <span class="chip warn">{{ 'grades.excused' | t }}</span> }
+                  @else if (e.examBarred) { <span class="chip bad">{{ 'attendance.barred' | t }}</span> }
+                  @if (e.gradeCap) { <span class="chip">{{ 'grades.cap' | t: { cap: e.gradeCap } }}</span> }
+                </td>
+                @for (p of parts(); track p.key) { <td class="num ltr part">{{ e[p.key] ?? '—' }}</td> }
                 <td class="num ltr"><strong>{{ e.total ?? '—' }}</strong></td>
                 <td class="num ltr">{{ e.letter ?? '—' }}</td>
               </tr>
@@ -69,7 +74,7 @@ import { PARTS } from '../sections/grades-panel';
     .back { margin: -8px 0 8px; }
     :host-context([dir='rtl']) .back mat-icon { transform: scaleX(-1); }
     .page-header { margin-bottom: 4px; }
-    /* Phones show the total and grade; the four parts appear from tablet width up. */
+    /* Phones show the total and grade; the parts appear from tablet width up. */
     .part { display: none; }
     @media (min-width: 600px) { .part { display: table-cell; } }
   `,
@@ -79,7 +84,6 @@ export class ReviewPage {
   private readonly notify = inject(NotifyService);
   private readonly dialog = inject(MatDialog);
   private readonly i18n = inject(I18nService);
-  protected readonly parts = PARTS;
   protected readonly gradeStatusClass = gradeStatusClass;
 
   /** From the route (approvals/:id), the section id. */
@@ -87,6 +91,11 @@ export class ReviewPage {
 
   protected readonly busy = signal(false);
   protected readonly sheet = signal<GradeSheet | null>(null);
+  protected readonly parts = computed(() => {
+    const sheet = this.sheet();
+    return sheet ? partsOf(sheet.limits) : [];
+  });
+  protected readonly limits = computed(() => limitsText(this.parts(), (key) => this.i18n.t(key)));
 
   protected readonly average = computed(() => {
     const totals = (this.sheet()?.entries ?? []).map((e) => e.total).filter((t): t is number => t !== null);
