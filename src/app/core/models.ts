@@ -7,6 +7,12 @@ export type RequisiteType = 'Prerequisite' | 'Corequisite';
 export type GradeStatus = 'NotEntered' | 'Draft' | 'Submitted' | 'Approved' | 'Published';
 export type EnrollmentStatus = 'PendingApproval' | 'Registered' | 'Dropped' | 'Withdrawn' | 'Rejected' | 'Completed';
 export type MeetingType = 'Lecture' | 'Lab' | 'Tutorial';
+/** Secondary-school track (bylaw art. 2): science-track students pass "Math 2" before level 2 courses. */
+export type SecondaryTrack = 'Mathematics' | 'Science';
+/** Hybrid sections are taught 60–70% face to face (bylaw art. 7). */
+export type DeliveryMode = 'FaceToFace' | 'Hybrid';
+/** Overall rating from the cumulative GPA (bylaw art. 28). */
+export type Rating = 'Excellent' | 'VeryGood' | 'Good' | 'Pass' | 'Weak' | 'VeryWeak';
 export type DayOfWeek = 'Sunday' | 'Monday' | 'Tuesday' | 'Wednesday' | 'Thursday' | 'Friday' | 'Saturday';
 
 export const STUDENT_STATUSES: StudentStatus[] = ['Active', 'Suspended', 'Dismissed', 'Graduated', 'Withdrawn'];
@@ -67,6 +73,8 @@ export interface Program {
   requiredCreditHours: number;
   requiredElectiveHours: number;
   minimumGraduationGpa: number;
+  scienceTrackMathCourseId: number | null;
+  scienceTrackMathCourseCode: string | null;
 }
 
 export interface Requisite {
@@ -88,6 +96,10 @@ export interface Course {
   departmentId: number;
   departmentName: string;
   requisites: Requisite[];
+  /** Graded P / NP, outside the GPA and the hours passed (e.g. summer training, art. 21). */
+  isPassFail: boolean;
+  /** Hours passed needed before registering (e.g. 66 for summer training). */
+  minimumEarnedHours: number | null;
 }
 
 export interface CourseRequest {
@@ -98,6 +110,8 @@ export interface CourseRequest {
   departmentId: number;
   isActive: boolean;
   hasPracticalExam: boolean;
+  isPassFail: boolean;
+  minimumEarnedHours: number | null;
 }
 
 export interface Instructor {
@@ -128,6 +142,12 @@ export interface Student {
   level: number;
   /** Academic warnings received so far (dismissal at 6). */
   warningCount: number;
+  secondaryTrack: SecondaryTrack;
+  /** Takes courses without working toward the degree. */
+  isAuditor: boolean;
+  /** Program changes so far (at most 2). */
+  programChanges: number;
+  rating: Rating;
 }
 
 export interface StudentDetails {
@@ -148,6 +168,8 @@ export interface StudentRequest {
   advisorId: number | null;
   admissionYear: number;
   status: StudentStatus;
+  secondaryTrack: SecondaryTrack;
+  isAuditor: boolean;
 }
 
 export interface Semester {
@@ -189,6 +211,23 @@ export interface Section {
   waitlistCount: number;
   gradeStatus: GradeStatus;
   meetings: Meeting[];
+  /** Fewest students to open the section (0 = no minimum). */
+  minimumEnrollment: number;
+  isCancelled: boolean;
+  belowMinimum: boolean;
+  deliveryMode: DeliveryMode;
+  faceToFacePercent: number | null;
+  finalExamAt: string | null;
+  finalExamOnline: boolean;
+}
+
+/** Section settings sent when creating or editing a section (bylaw arts. 7, 8, 26). */
+export interface SectionSettings {
+  minimumEnrollment: number;
+  deliveryMode: DeliveryMode;
+  faceToFacePercent: number | null;
+  finalExamAt: string | null;
+  finalExamOnline: boolean;
 }
 
 export interface Enrollment {
@@ -246,6 +285,7 @@ export interface ProgramRequest {
   requiredCreditHours: number;
   requiredElectiveHours: number;
   minimumGraduationGpa: number;
+  scienceTrackMathCourseId: number | null;
 }
 
 export interface StudyPlanCourse {
@@ -297,7 +337,7 @@ export interface RoomRequest {
   type: MeetingType;
 }
 
-export interface SectionRequest {
+export interface SectionRequest extends SectionSettings {
   courseId: number;
   semesterId: number;
   code: string;
@@ -331,6 +371,10 @@ export interface GradeEntry {
   absenceExcused: boolean;
   /** The best letter this retake can earn, if capped. */
   gradeCap: string | null;
+  /** A final missed with an accepted excuse: I until the make-up final (art. 17). */
+  missedFinalExcused: boolean;
+  /** The make-up final must be sat by this day, or the I becomes W. */
+  incompleteDeadline: string | null;
 }
 
 /** Most marks for each part; practicalExam is null for courses without one. */
@@ -349,6 +393,7 @@ export interface GradeSheet {
   semesterName: string;
   status: GradeStatus;
   hasPracticalExam: boolean;
+  isPassFail: boolean;
   limits: GradeLimits;
   entries: GradeEntry[];
 }
@@ -406,6 +451,82 @@ export interface PrerequisiteWaiverRequest {
 export interface SemesterDecisionRequest {
   semesterId: number;
   reason: string;
+}
+
+export interface MissedFinalRequest {
+  examDate: string;
+  excuseSubmittedOn: string;
+  reason: string;
+}
+
+export interface MakeupFinalRequest {
+  final: number;
+  reason: string;
+}
+
+export interface NonRegistrationWarning {
+  id: number;
+  studentId: number;
+  studentNumber: string;
+  studentName: string;
+  semesterId: number;
+  semesterName: string;
+  issuedAt: string;
+  issuedBy: string | null;
+}
+
+export interface MinimumLoadException {
+  id: number;
+  studentId: number;
+  semesterId: number;
+  semesterName: string;
+  reason: string;
+  approvedAt: string;
+  approvedBy: string | null;
+}
+
+export interface UnderMinimumLoad {
+  studentId: number;
+  studentNumber: string;
+  studentName: string;
+  registeredHours: number;
+  minimumHours: number;
+}
+
+export interface TransferCredit {
+  id: number;
+  courseId: number;
+  courseCode: string;
+  courseTitle: string;
+  creditHours: number;
+  institution: string;
+  originalCourse: string;
+  mark: number;
+  letter: string;
+  reason: string;
+  approvedAt: string;
+  approvedBy: string | null;
+}
+
+export interface TransferCreditRequest {
+  courseId: number;
+  institution: string;
+  originalCourse: string;
+  mark: number;
+  reason: string;
+}
+
+export interface RankingEntry {
+  rank: number;
+  studentId: number;
+  studentNumber: string;
+  studentName: string;
+  admissionYear: number;
+  cumulativeGpa: number;
+  earnedCreditHours: number;
+  rating: Rating;
+  honours: boolean;
+  graduated: boolean;
 }
 
 export interface AuditEntry {

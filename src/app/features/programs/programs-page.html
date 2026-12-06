@@ -101,6 +101,16 @@
             <input matInput type="number" formControlName="requiredElectiveHours" min="0" max="400" />
           </mat-form-field>
         </div>
+        <mat-form-field>
+          <mat-label>{{ 'programs.scienceMath' | t }}</mat-label>
+          <mat-select formControlName="scienceTrackMathCourseId">
+            <mat-option [value]="null">{{ 'common.none' | t }}</mat-option>
+            @for (c of courses(); track c.id) {
+              <mat-option [value]="c.id"><span class="ltr">{{ c.code }}</span> — {{ c.title }}</mat-option>
+            }
+          </mat-select>
+          <mat-hint>{{ 'programs.scienceMathHint' | t }}</mat-hint>
+        </mat-form-field>
         <div class="drawer-actions">
           @if (editing()) {
             <button mat-button type="button" class="delete" (click)="remove()" [disabled]="saving()">
@@ -165,6 +175,26 @@
           </mat-form-field>
           <button mat-stroked-button type="submit" [disabled]="saving() || planForm.invalid">{{ 'common.add' | t }}</button>
         </form>
+
+        <h3 class="sub">{{ 'programs.ranking' | t }}</h3>
+        <p class="hint">{{ 'programs.rankingHint' | t }}</p>
+        @if (ranking(); as list) {
+          @for (r of list; track r.studentId) {
+            <div class="rank-row">
+              <strong class="rank">{{ r.rank }}</strong>
+              <span class="name">{{ r.studentName }} <span class="ltr muted">{{ r.studentNumber }}</span></span>
+              <span class="gpa">{{ i18n.number(r.cumulativeGpa) }}</span>
+              <span class="chip">{{ 'rating.' + r.rating | t }}</span>
+              @if (r.honours) { <span class="chip good">{{ 'programs.honours' | t }}</span> }
+            </div>
+          } @empty {
+            <p class="hint">{{ 'programs.noGraduates' | t }}</p>
+          }
+        } @else {
+          <button mat-stroked-button type="button" (click)="loadRanking(program.id)" [disabled]="rankingLoading()">
+            <mat-icon>leaderboard</mat-icon>{{ 'programs.showRanking' | t }}
+          </button>
+        }
       }
     }
   </mat-drawer>

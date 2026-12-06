@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
@@ -22,6 +22,12 @@ export interface DecisionData {
   excuse?: boolean;
   /** Show the course and its failed prerequisite (waivers). */
   courses?: Course[];
+  /** Show the exam day and the day the excuse came in (a missed final, art. 17). */
+  missedFinal?: boolean;
+  /** Show the make-up final mark (out of 60). */
+  finalMark?: boolean;
+  /** Show the course passed elsewhere: our course, the institute, its course and the mark (art. 3). */
+  transferCourses?: Course[];
   danger?: boolean;
 }
 
@@ -30,6 +36,12 @@ export interface DecisionResult {
   excuseAccepted: boolean;
   courseId: number | null;
   requiredCourseId: number | null;
+  examDate: string;
+  excuseSubmittedOn: string;
+  final: number | null;
+  institution: string;
+  originalCourse: string;
+  mark: number | null;
   /** The board's decision or reason; kept in the audit log. */
   reason: string;
 }
@@ -73,6 +85,54 @@ export interface DecisionResult {
             @if (form.controls.requiredCourseId.invalid) { <mat-error>{{ 'validation.required' | t }}</mat-error> }
           </mat-form-field>
         }
+        @if (data.transferCourses) {
+          <mat-form-field>
+            <mat-label>{{ 'decisions.transferCourse' | t }}</mat-label>
+            <mat-select formControlName="courseId">
+              @for (c of data.transferCourses; track c.id) { <mat-option [value]="c.id"><span class="ltr">{{ c.code }}</span> — {{ c.title }}</mat-option> }
+            </mat-select>
+            @if (form.controls.courseId.invalid) { <mat-error>{{ 'validation.required' | t }}</mat-error> }
+          </mat-form-field>
+          <mat-form-field>
+            <mat-label>{{ 'decisions.institution' | t }}</mat-label>
+            <input matInput formControlName="institution" />
+            @if (form.controls.institution.invalid) { <mat-error>{{ 'validation.required' | t }}</mat-error> }
+          </mat-form-field>
+          <div class="row">
+            <mat-form-field>
+              <mat-label>{{ 'decisions.originalCourse' | t }}</mat-label>
+              <input matInput formControlName="originalCourse" />
+              @if (form.controls.originalCourse.invalid) { <mat-error>{{ 'validation.required' | t }}</mat-error> }
+            </mat-form-field>
+            <mat-form-field>
+              <mat-label>{{ 'decisions.mark' | t }}</mat-label>
+              <input matInput type="number" formControlName="mark" min="60" max="100" />
+              @if (form.controls.mark.invalid) { <mat-error>{{ 'decisions.markRange' | t }}</mat-error> }
+            </mat-form-field>
+          </div>
+        }
+        @if (data.missedFinal) {
+          <div class="row">
+            <mat-form-field>
+              <mat-label>{{ 'decisions.examDate' | t }}</mat-label>
+              <input matInput type="date" formControlName="examDate" />
+              @if (form.controls.examDate.invalid) { <mat-error>{{ 'validation.required' | t }}</mat-error> }
+            </mat-form-field>
+            <mat-form-field>
+              <mat-label>{{ 'decisions.excuseSubmittedOn' | t }}</mat-label>
+              <input matInput type="date" formControlName="excuseSubmittedOn" />
+              @if (form.controls.excuseSubmittedOn.invalid) { <mat-error>{{ 'validation.required' | t }}</mat-error> }
+            </mat-form-field>
+          </div>
+          @if (excuseLate()) { <p class="effect bad">{{ 'decisions.excuseLate' | t }}</p> }
+        }
+        @if (data.finalMark) {
+          <mat-form-field>
+            <mat-label>{{ 'decisions.makeupMark' | t }}</mat-label>
+            <input matInput type="number" formControlName="final" min="0" max="60" />
+            @if (form.controls.final.invalid) { <mat-error>{{ 'decisions.finalRange' | t }}</mat-error> }
+          </mat-form-field>
+        }
         @if (data.excuse) {
           <mat-slide-toggle formControlName="excuseAccepted">{{ 'decisions.excuseAccepted' | t }}</mat-slide-toggle>
           <p class="effect" [class.bad]="!excuseAccepted()">{{ (excuseAccepted() ? 'decisions.givesW' : 'decisions.givesF') | t }}</p>
@@ -92,6 +152,8 @@ export interface DecisionResult {
   styles: `
     .message { margin-top: 0; }
     .fields { display: flex; flex-direction: column; }
+    .row { display: flex; gap: 12px; }
+    .row > * { flex: 1; min-width: 0; }
     .effect { margin: 4px 0 16px; font: var(--mat-sys-body-small); color: var(--mat-sys-on-surface-variant); }
     .effect.bad { color: var(--mat-sys-error); }
     .danger { --mat-button-filled-container-color: var(--mat-sys-error); --mat-button-filled-label-text-color: var(--mat-sys-on-error); }
@@ -105,12 +167,25 @@ export class DecisionDialog {
   protected readonly form = this.fb.group({
     semesterId: this.fb.control<number | null>(this.data.semesters?.length === 1 ? this.data.semesters[0].id : null,
       this.data.semesters ? Validators.required : []),
-    courseId: this.fb.control<number | null>(null, this.data.courses ? Validators.required : []),
+    courseId: this.fb.control<number | null>(null, this.data.courses || this.data.transferCourses ? Validators.required : []),
     requiredCourseId: this.fb.control<number | null>(null, this.data.courses ? Validators.required : []),
     excuseAccepted: this.fb.control(false),
+    examDate: this.fb.control('', this.data.missedFinal ? Validators.required : []),
+    excuseSubmittedOn: this.fb.control('', this.data.missedFinal ? Validators.required : []),
+    final: this.fb.control<number | null>(null, this.data.finalMark ? [Validators.required, Validators.min(0), Validators.max(60)] : []),
+    institution: this.fb.control('', this.data.transferCourses ? [Validators.required, Validators.maxLength(200)] : []),
+    originalCourse: this.fb.control('', this.data.transferCourses ? [Validators.required, Validators.maxLength(200)] : []),
+    mark: this.fb.control<number | null>(null, this.data.transferCourses ? [Validators.required, Validators.min(60), Validators.max(100)] : []),
     reason: this.fb.control('', [Validators.required, Validators.minLength(3), Validators.maxLength(500)]),
   });
   protected readonly excuseAccepted = toSignal(this.form.controls.excuseAccepted.valueChanges, { initialValue: false });
+  private readonly dates = toSignal(this.form.valueChanges, { initialValue: this.form.getRawValue() });
+  /** The bylaw gives 2 days to bring the excuse; the API refuses later ones. */
+  protected readonly excuseLate = computed(() => {
+    const { examDate, excuseSubmittedOn } = this.dates();
+    if (!examDate || !excuseSubmittedOn) return false;
+    return (Date.parse(excuseSubmittedOn) - Date.parse(examDate)) / 86_400_000 > 2;
+  });
 
   protected submit(): void {
     if (this.form.invalid) {
@@ -118,7 +193,12 @@ export class DecisionDialog {
       return;
     }
     const value = this.form.getRawValue();
-    this.ref.close({ ...value, reason: value.reason.trim() });
+    this.ref.close({
+      ...value,
+      institution: value.institution.trim(),
+      originalCourse: value.originalCourse.trim(),
+      reason: value.reason.trim(),
+    });
   }
 }
 

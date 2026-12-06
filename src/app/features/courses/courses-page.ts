@@ -74,6 +74,8 @@ export class CoursesPage implements OnInit {
     departmentId: [null as number | null, Validators.required],
     isActive: [true],
     hasPracticalExam: [false],
+    isPassFail: [false],
+    minimumEarnedHours: [null as number | null, [Validators.min(0), Validators.max(400)]],
   });
   protected readonly requisiteForm = this.fb.group({
     requiredCourseId: [null as number | null, Validators.required],
@@ -111,6 +113,8 @@ export class CoursesPage implements OnInit {
       departmentId: course?.departmentId ?? this.filter().departmentId,
       isActive: course?.isActive ?? true,
       hasPracticalExam: course?.hasPracticalExam ?? false,
+      isPassFail: course?.isPassFail ?? false,
+      minimumEarnedHours: course?.minimumEarnedHours ?? null,
     });
     this.requisiteForm.reset({ requiredCourseId: null, type: 'Prerequisite' });
     this.panelOpen.set(true);

@@ -6,7 +6,8 @@ import {
   GradeCorrectionRequest, GradeEntry, GradeSheet, Instructor, InstructorRequest, Meeting, MeetingRequest, PagedResult, Program,
   ProgramRequest, RegisterRequest, RequisiteType, Room, RoomRequest, Section, SectionRequest, Semester, SemesterRequest, Student,
   StudentDetails, StudentRequest, StudyPlanCourse, StudyPlanCourseRequest, UserInfo, LateWithdrawalRequest, PrerequisiteWaiver,
-  PrerequisiteWaiverRequest, SemesterDecisionRequest, SemesterWithdrawalRequest, Suspension,
+  PrerequisiteWaiverRequest, SemesterDecisionRequest, SemesterWithdrawalRequest, Suspension, MissedFinalRequest, MakeupFinalRequest,
+  NonRegistrationWarning, MinimumLoadException, UnderMinimumLoad, TransferCredit, TransferCreditRequest, RankingEntry, SectionSettings,
 } from './models';
 
 export const API = '/api/v1';
@@ -231,7 +232,7 @@ export class ApiService {
     return this.http.post<Section>(`${API}/sections`, request);
   }
 
-  updateSection(id: number, request: { code: string; capacity: number }): Observable<Section> {
+  updateSection(id: number, request: { code: string; capacity: number } & SectionSettings): Observable<Section> {
     return this.http.put<Section>(`${API}/sections/${id}`, request);
   }
 
@@ -317,6 +318,66 @@ export class ApiService {
 
   finalChance(studentId: number, request: SemesterDecisionRequest): Observable<Student> {
     return this.http.post<Student>(`${API}/students/${studentId}/final-chance`, request);
+  }
+
+  missedFinal(enrollmentId: number, request: MissedFinalRequest): Observable<GradeEntry> {
+    return this.http.post<GradeEntry>(`${API}/enrollments/${enrollmentId}/missed-final`, request);
+  }
+
+  makeupFinal(enrollmentId: number, request: MakeupFinalRequest): Observable<GradeEntry> {
+    return this.http.post<GradeEntry>(`${API}/enrollments/${enrollmentId}/makeup-final`, request);
+  }
+
+  expireIncompletes(): Observable<{ expired: number }> {
+    return this.http.post<{ expired: number }>(`${API}/incompletes/expire`, {});
+  }
+
+  issueNonRegistrationWarnings(semesterId: number): Observable<NonRegistrationWarning[]> {
+    return this.http.post<NonRegistrationWarning[]>(`${API}/semesters/${semesterId}/non-registration-warnings`, {});
+  }
+
+  nonRegistrationWarnings(studentId: number): Observable<NonRegistrationWarning[]> {
+    return this.http.get<NonRegistrationWarning[]>(`${API}/students/${studentId}/non-registration-warnings`);
+  }
+
+  excuseNonRegistration(studentId: number, warningId: number, reason: string): Observable<void> {
+    return this.http.post<void>(`${API}/students/${studentId}/non-registration-warnings/${warningId}/excuse`, { reason });
+  }
+
+  underMinimumLoad(semesterId: number): Observable<UnderMinimumLoad[]> {
+    return this.http.get<UnderMinimumLoad[]>(`${API}/semesters/${semesterId}/under-minimum-load`);
+  }
+
+  minimumLoadExceptions(studentId: number): Observable<MinimumLoadException[]> {
+    return this.http.get<MinimumLoadException[]>(`${API}/students/${studentId}/minimum-load-exceptions`);
+  }
+
+  grantMinimumLoadException(studentId: number, request: SemesterDecisionRequest): Observable<MinimumLoadException> {
+    return this.http.post<MinimumLoadException>(`${API}/students/${studentId}/minimum-load-exceptions`, request);
+  }
+
+  revokeMinimumLoadException(studentId: number, exceptionId: number): Observable<void> {
+    return this.http.delete<void>(`${API}/students/${studentId}/minimum-load-exceptions/${exceptionId}`);
+  }
+
+  transferCredits(studentId: number): Observable<TransferCredit[]> {
+    return this.http.get<TransferCredit[]>(`${API}/students/${studentId}/transfer-credits`);
+  }
+
+  addTransferCredit(studentId: number, request: TransferCreditRequest): Observable<TransferCredit> {
+    return this.http.post<TransferCredit>(`${API}/students/${studentId}/transfer-credits`, request);
+  }
+
+  removeTransferCredit(studentId: number, transferId: number): Observable<void> {
+    return this.http.delete<void>(`${API}/students/${studentId}/transfer-credits/${transferId}`);
+  }
+
+  cancelSection(sectionId: number, reason: string): Observable<Section> {
+    return this.http.post<Section>(`${API}/sections/${sectionId}/cancel`, { reason });
+  }
+
+  ranking(programId: number): Observable<RankingEntry[]> {
+    return this.http.get<RankingEntry[]>(`${API}/programs/${programId}/ranking`);
   }
 
   // Users and audit

@@ -43,6 +43,9 @@
             <div class="seats">
               <span>{{ s.enrolledCount }} / {{ s.capacity }}
                 @if (s.waitlistCount) { <span class="chip warn">{{ 'sections.waiting' | t: { count: s.waitlistCount } }}</span> }
+                @if (s.isCancelled) { <span class="chip bad">{{ 'sections.cancelledChip' | t }}</span> }
+                @else if (s.belowMinimum) { <span class="chip warn">{{ 'sections.belowMinimum' | t: { minimum: s.minimumEnrollment } }}</span> }
+                @if (s.deliveryMode === 'Hybrid') { <span class="chip info">{{ 'sections.hybridChip' | t: { percent: s.faceToFacePercent } }}</span> }
               </span>
               <div class="bar" [class.full]="s.enrolledCount >= s.capacity"><div [style.width.%]="fill(s)"></div></div>
             </div>
@@ -93,6 +96,11 @@
           <div><span>{{ 'sections.waitlist' | t }}</span><strong>{{ s.waitlistCount }}</strong></div>
           <div><span>{{ 'nav.grades' | t }}</span><strong>{{ 'gradeStatus.' + s.gradeStatus | t }}</strong></div>
         </div>
+        @if (s.isCancelled) {
+          <p class="hint bad">{{ 'sections.isCancelled' | t }}</p>
+        } @else if (s.belowMinimum) {
+          <p class="hint">{{ 'sections.belowMinimumHint' | t: { count: s.enrolledCount, minimum: s.minimumEnrollment } }}</p>
+        }
       }
 
       <form [formGroup]="form" (ngSubmit)="save()">
@@ -119,11 +127,46 @@
             @if (form.controls.capacity.invalid) { <mat-error>{{ 'rooms.capacityRange' | t }}</mat-error> }
           </mat-form-field>
         </div>
+        <div class="row">
+          <mat-form-field>
+            <mat-label>{{ 'sections.minimumEnrollment' | t }}</mat-label>
+            <input matInput type="number" formControlName="minimumEnrollment" min="0" max="2000" />
+            <mat-hint>{{ 'sections.minimumEnrollmentHint' | t }}</mat-hint>
+          </mat-form-field>
+          <mat-form-field>
+            <mat-label>{{ 'sections.deliveryMode' | t }}</mat-label>
+            <mat-select formControlName="deliveryMode">
+              <mat-option value="FaceToFace">{{ 'deliveryMode.FaceToFace' | t }}</mat-option>
+              <mat-option value="Hybrid">{{ 'deliveryMode.Hybrid' | t }}</mat-option>
+            </mat-select>
+          </mat-form-field>
+        </div>
+        @if (form.controls.deliveryMode.value === 'Hybrid') {
+          <mat-form-field>
+            <mat-label>{{ 'sections.faceToFacePercent' | t }}</mat-label>
+            <input matInput type="number" formControlName="faceToFacePercent" min="60" max="70" />
+            <mat-hint>{{ 'sections.faceToFaceHint' | t }}</mat-hint>
+            @if (form.controls.faceToFacePercent.invalid) { <mat-error>{{ 'sections.faceToFaceRange' | t }}</mat-error> }
+          </mat-form-field>
+        }
+        <div class="row">
+          <mat-form-field>
+            <mat-label>{{ 'sections.finalExamAt' | t }}</mat-label>
+            <input matInput type="datetime-local" formControlName="finalExamAt" />
+            <mat-hint>{{ 'sections.finalExamHint' | t }}</mat-hint>
+          </mat-form-field>
+          <mat-slide-toggle formControlName="finalExamOnline" class="toggle">{{ 'sections.finalExamOnline' | t }}</mat-slide-toggle>
+        </div>
         <div class="drawer-actions">
-          @if (editing()) {
+          @if (editing(); as s) {
             <button mat-button type="button" class="delete" (click)="remove()" [disabled]="saving()">
               <mat-icon>delete</mat-icon>{{ 'common.delete' | t }}
             </button>
+            @if (!s.isCancelled && s.gradeStatus === 'NotEntered') {
+              <button mat-button type="button" class="delete" (click)="cancelSection()" [disabled]="saving()">
+                <mat-icon>block</mat-icon>{{ 'sections.cancelSection' | t }}
+              </button>
+            }
           }
           <span class="spacer"></span>
           <button mat-button type="button" (click)="close()">{{ 'common.close' | t }}</button>

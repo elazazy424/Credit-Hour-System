@@ -112,6 +112,37 @@
           <button mat-flat-button type="submit" [disabled]="saving()">{{ 'common.save' | t }}</button>
         </div>
       </form>
+
+      @if (editing(); as s) {
+        @if (s.term !== 'Summer') {
+          <h3 class="sub">{{ 'semesters.bylawChecks' | t }}</h3>
+          <p class="hint">{{ 'semesters.bylawChecksHint' | t }}</p>
+          <div class="checks">
+            <button mat-stroked-button type="button" (click)="loadUnderMinimum(s)" [disabled]="working()">
+              <mat-icon>trending_down</mat-icon>{{ 'semesters.underMinimum' | t }}
+            </button>
+            <button mat-stroked-button type="button" (click)="warnNotRegistered(s)" [disabled]="working() || today <= s.addDropDeadline">
+              <mat-icon>report</mat-icon>{{ 'semesters.warn' | t }}
+            </button>
+          </div>
+          @if (today <= s.addDropDeadline) { <p class="hint">{{ 'semesters.warnAfter' | t: { date: i18n.date(s.addDropDeadline) } }}</p> }
+          @if (underMinimum(); as list) {
+            <h4>{{ 'semesters.underMinimumTitle' | t: { count: list.length } }}</h4>
+            @for (u of list; track u.studentId) {
+              <div class="requisite">
+                <span class="name">{{ u.studentName }} <span class="ltr hint">{{ u.studentNumber }}</span></span>
+                <span class="chip warn">{{ 'semesters.hoursOf' | t: { hours: u.registeredHours, minimum: u.minimumHours } }}</span>
+              </div>
+            } @empty { <p class="hint">{{ 'semesters.noneUnder' | t }}</p> }
+          }
+          @if (warned(); as list) {
+            <h4>{{ 'semesters.warnedTitle' | t: { count: list.length } }}</h4>
+            @for (w of list; track w.id) {
+              <div class="requisite"><span class="name">{{ w.studentName }} <span class="ltr hint">{{ w.studentNumber }}</span></span></div>
+            }
+          }
+        }
+      }
     }
   </mat-drawer>
 </mat-drawer-container>

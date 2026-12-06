@@ -9,14 +9,16 @@ import { MatPaginatorModule, PageEvent } from '@angular/material/paginator';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatSelectModule } from '@angular/material/select';
 import { MatSidenavModule } from '@angular/material/sidenav';
+import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { MatTableModule } from '@angular/material/table';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { Router, RouterLink } from '@angular/router';
 import { filter, switchMap } from 'rxjs';
 import { ApiService } from '../../core/api.service';
 import {
-  Course, DayOfWeek, Enrollment, Instructor, MEETING_TYPES, MeetingType, Room, Section, WEEK_DAYS,
+  Course, DayOfWeek, DeliveryMode, Enrollment, Instructor, MEETING_TYPES, MeetingType, Room, Section, SectionSettings, WEEK_DAYS,
 } from '../../core/models';
+import { askDecision } from '../students/decision-dialog';
 import { NotifyService } from '../../core/notify.service';
 import { SemesterService } from '../../core/semester.service';
 import { I18nService, TranslatePipe } from '../../i18n/i18n.service';
@@ -38,7 +40,7 @@ interface SectionFilter {
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     ReactiveFormsModule, RouterLink, MatButtonModule, MatFormFieldModule, MatIconModule, MatInputModule, MatPaginatorModule,
-    MatProgressBarModule, MatSelectModule, MatSidenavModule, MatTableModule, MatTooltipModule, TranslatePipe,
+    MatProgressBarModule, MatSelectModule, MatSidenavModule, MatSlideToggleModule, MatTableModule, MatTooltipModule, TranslatePipe,
   ],
   templateUrl: './sections-page.html',
   styles: `
@@ -46,6 +48,8 @@ interface SectionFilter {
     .bar { height: 4px; border-radius: 2px; background: var(--mat-sys-surface-container-highest); overflow: hidden; }
     .bar div { height: 100%; background: var(--mat-sys-primary); }
     .bar.full div { background: var(--mat-sys-error); }
+    .hint.bad { color: var(--mat-sys-error); }
+    .toggle { align-self: center; }
     .meetings { font: var(--mat-sys-body-small); color: var(--mat-sys-on-surface-variant); }
   `,
 })
@@ -80,6 +84,13 @@ export class SectionsPage implements OnInit {
     courseId: [null as number | null, Validators.required],
     code: ['', [Validators.required, Validators.maxLength(10)]],
     capacity: [40, [Validators.required, Validators.min(1), Validators.max(2000)]],
+    // Bylaw arts. 7, 8 and 26.
+    minimumEnrollment: [0, [Validators.min(0), Validators.max(2000)]],
+    deliveryMode: ['FaceToFace' as DeliveryMode],
+    faceToFacePercent: [null as number | null, [Validators.min(60), Validators.max(70)]],
+    /** Local date and time, as a datetime-local input gives it. */
+    finalExamAt: [''],
+    finalExamOnline: [false],
   });
   protected readonly meetingForm = this.fb.group({
     type: ['Lecture' as MeetingType],
@@ -127,7 +138,12 @@ export class SectionsPage implements OnInit {
 
   protected open(section: Section | null): void {
     this.editing.set(section);
-    this.form.reset({ courseId: section?.courseId ?? null, code: section?.code ?? '', capacity: section?.capacity ?? 40 });
+    this.form.reset({
+      courseId: section?.courseId ?? null, code: section?.code ?? '', capacity: section?.capacity ?? 40,
+      minimumEnrollment: section?.minimumEnrollment ?? 0, deliveryMode: section?.deliveryMode ?? 'FaceToFace',
+      faceToFacePercent: section?.faceToFacePercent ?? null, finalExamAt: toLocalInput(section?.finalExamAt ?? null),
+      finalExamOnline: section?.finalExamOnline ?? false,
+    });
     if (section) this.form.controls.courseId.disable();
     else this.form.controls.courseId.enable();
     this.roster.set(null);
@@ -147,18 +163,54 @@ export class SectionsPage implements OnInit {
       this.form.markAllAsTouched();
       return;
     }
-    const { courseId, code, capacity } = this.form.getRawValue();
+    const { courseId, code, capacity, minimumEnrollment, deliveryMode, faceToFacePercent, finalExamAt, finalExamOnline } = this.form.getRawValue();
+    const hybrid = deliveryMode === 'Hybrid';
+    if (hybrid && faceToFacePercent === null) {
+      this.form.controls.faceToFacePercent.setErrors({ required: true });
+      this.form.markAllAsTouched();
+      return;
+    }
+    const settings: SectionSettings = {
+      minimumEnrollment: minimumEnrollment ?? 0,
+      deliveryMode,
+      faceToFacePercent: hybrid ? faceToFacePercent : null,
+      finalExamAt: finalExamAt ? new Date(finalExamAt).toISOString() : null,
+      finalExamOnline,
+    };
     const existing = this.editing();
     const semesterId = this.filter().semesterId;
     if (!existing && !semesterId) return;
     const request = existing
-      ? this.api.updateSection(existing.id, { code: code.trim().toUpperCase(), capacity })
-      : this.api.createSection({ courseId: courseId!, semesterId: semesterId!, code: code.trim().toUpperCase(), capacity });
+      ? this.api.updateSection(existing.id, { code: code.trim().toUpperCase(), capacity, ...settings })
+      : this.api.createSection({ courseId: courseId!, semesterId: semesterId!, code: code.trim().toUpperCase(), capacity, ...settings });
     runRequest(this.saving, this.notify, request, (saved) => {
       this.notify.success(this.i18n.t('common.saved'));
       this.open(saved);
       this.list.reload();
     });
+  }
+
+  /** Bylaw art. 8: cancels a section too few students registered for; its students are dropped and notified. */
+  protected cancelSection(): void {
+    const section = this.editing();
+    if (!section) return;
+    askDecision(this.dialog, {
+      title: this.i18n.t('sections.cancelTitle'),
+      message: this.i18n.t('sections.cancelMessage', {
+        section: `${section.courseCode}/${section.code}`, count: section.enrolledCount, minimum: section.minimumEnrollment,
+      }),
+      confirm: this.i18n.t('sections.cancelSection'),
+      danger: true,
+    })
+      .pipe(filter((d) => !!d), switchMap((d) => this.api.cancelSection(section.id, d!.reason)))
+      .subscribe({
+        next: (saved) => {
+          this.notify.success(this.i18n.t('sections.cancelled'));
+          this.open(saved);
+          this.list.reload();
+        },
+        error: (e: unknown) => this.notify.error(e),
+      });
   }
 
   protected remove(): void {
@@ -224,4 +276,12 @@ export class SectionsPage implements OnInit {
   private loadRoster(sectionId: number): void {
     this.api.roster(sectionId).subscribe({ next: (r) => this.roster.set(r), error: () => this.roster.set([]) });
   }
+}
+
+/** ISO date-time → the value of a datetime-local input, in local time. */
+function toLocalInput(iso: string | null): string {
+  if (!iso) return '';
+  const d = new Date(iso);
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }

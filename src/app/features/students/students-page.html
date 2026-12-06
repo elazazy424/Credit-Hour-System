@@ -105,7 +105,9 @@
           <div><span>{{ 'students.standing' | t }}</span><strong>{{ 'standing.' + d.summary.standing | t }}</strong></div>
           <div><span>{{ 'students.level' | t }}</span><strong>{{ d.summary.level }}</strong></div>
           <div><span>{{ 'students.warnings' | t }}</span><strong class="ltr">{{ d.summary.warningCount }} / 6</strong></div>
+          <div><span>{{ 'students.rating' | t }}</span><strong>{{ 'rating.' + d.summary.rating | t }}</strong></div>
         </div>
+        @if (d.summary.isAuditor) { <p class="chip info">{{ 'students.auditorChip' | t }}</p> }
         @if (d.hasActiveHolds) {
           <p class="chip bad hold"><mat-icon inline>block</mat-icon> {{ 'students.hasHolds' | t }}</p>
         }
@@ -175,6 +177,20 @@
             </mat-select>
           </mat-form-field>
         </div>
+        <div class="row">
+          <mat-form-field>
+            <mat-label>{{ 'students.secondaryTrack' | t }}</mat-label>
+            <mat-select formControlName="secondaryTrack">
+              <mat-option value="Mathematics">{{ 'secondaryTrack.Mathematics' | t }}</mat-option>
+              <mat-option value="Science">{{ 'secondaryTrack.Science' | t }}</mat-option>
+            </mat-select>
+            <mat-hint>{{ 'students.secondaryTrackHint' | t }}</mat-hint>
+          </mat-form-field>
+          <mat-slide-toggle formControlName="isAuditor" class="toggle">{{ 'students.auditor' | t }}</mat-slide-toggle>
+        </div>
+        @if (editing(); as d) {
+          <p class="hint">{{ 'students.programChanges' | t: { count: d.summary.programChanges } }}</p>
+        }
 
         <div class="drawer-actions">
           @if (editing()) {

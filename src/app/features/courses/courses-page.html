@@ -121,6 +121,14 @@
         <mat-slide-toggle formControlName="isActive">{{ 'courses.offered' | t }}</mat-slide-toggle>
         <mat-slide-toggle formControlName="hasPracticalExam">{{ 'courses.practical' | t }}</mat-slide-toggle>
         <p class="hint">{{ 'courses.practicalHint' | t }}</p>
+        <mat-slide-toggle formControlName="isPassFail">{{ 'courses.passFail' | t }}</mat-slide-toggle>
+        <p class="hint">{{ 'courses.passFailHint' | t }}</p>
+        <mat-form-field>
+          <mat-label>{{ 'courses.minimumEarnedHours' | t }}</mat-label>
+          <input matInput type="number" formControlName="minimumEarnedHours" min="0" max="400" />
+          <mat-hint>{{ 'courses.minimumEarnedHoursHint' | t }}</mat-hint>
+          @if (form.controls.minimumEarnedHours.invalid) { <mat-error>{{ 'courses.hoursRange' | t }}</mat-error> }
+        </mat-form-field>
 
         <div class="drawer-actions">
           @if (editing()) {

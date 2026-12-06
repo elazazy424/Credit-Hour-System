@@ -9,12 +9,13 @@ import { MatPaginatorModule, PageEvent } from '@angular/material/paginator';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatSelectModule } from '@angular/material/select';
 import { MatSidenavModule } from '@angular/material/sidenav';
+import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { MatTableModule } from '@angular/material/table';
 import { Router } from '@angular/router';
 import { filter, switchMap } from 'rxjs';
 import { ApiService } from '../../core/api.service';
 import {
-  AcademicStanding, Instructor, Program, STANDINGS, STUDENT_STATUSES, Student, StudentDetails, StudentRequest, StudentStatus,
+  AcademicStanding, Instructor, Program, STANDINGS, STUDENT_STATUSES, Student, StudentDetails, StudentRequest, SecondaryTrack, StudentStatus,
 } from '../../core/models';
 import { NotifyService } from '../../core/notify.service';
 import { I18nService, TranslatePipe } from '../../i18n/i18n.service';
@@ -36,7 +37,7 @@ interface StudentFilter {
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     ReactiveFormsModule, MatButtonModule, MatFormFieldModule, MatIconModule, MatInputModule, MatPaginatorModule,
-    MatProgressBarModule, MatSelectModule, MatSidenavModule, MatTableModule, StudentDecisions, TranslatePipe,
+    MatProgressBarModule, MatSelectModule, MatSidenavModule, MatSlideToggleModule, MatTableModule, StudentDecisions, TranslatePipe,
   ],
   templateUrl: './students-page.html',
 })
@@ -74,6 +75,8 @@ export class StudentsPage implements OnInit {
     advisorId: [null as number | null],
     admissionYear: [new Date().getFullYear(), [Validators.required, Validators.min(2000), Validators.max(2100)]],
     status: ['Active' as StudentStatus, Validators.required],
+    secondaryTrack: ['Mathematics' as SecondaryTrack],
+    isAuditor: [false],
   });
 
   constructor() {
@@ -111,6 +114,7 @@ export class StudentsPage implements OnInit {
     this.form.reset({
       studentNumber: '', fullName: '', email: '', nationalId: '', dateOfBirth: '', phone: '',
       programId: this.filter().programId, advisorId: null, admissionYear: new Date().getFullYear(), status: 'Active',
+      secondaryTrack: 'Mathematics', isAuditor: false,
     });
     this.panelOpen.set(true);
   }
@@ -124,7 +128,7 @@ export class StudentsPage implements OnInit {
         this.form.reset({
           studentNumber: s.studentNumber, fullName: s.fullName, email: s.email, nationalId: details.nationalId ?? '',
           dateOfBirth: details.dateOfBirth ?? '', phone: s.phone ?? '', programId: s.programId, advisorId: s.advisorId,
-          admissionYear: s.admissionYear, status: s.status,
+          admissionYear: s.admissionYear, status: s.status, secondaryTrack: s.secondaryTrack, isAuditor: s.isAuditor,
         });
         this.panelOpen.set(true);
       },

@@ -11,7 +11,7 @@ import { MatSidenavModule } from '@angular/material/sidenav';
 import { MatTableModule } from '@angular/material/table';
 import { filter, switchMap } from 'rxjs';
 import { ApiService } from '../../core/api.service';
-import { Course, CourseCategory, Department, Program, ProgramRequest, StudyPlanCourse } from '../../core/models';
+import { Course, CourseCategory, Department, Program, ProgramRequest, RankingEntry, StudyPlanCourse } from '../../core/models';
 import { NotifyService } from '../../core/notify.service';
 import { I18nService, TranslatePipe } from '../../i18n/i18n.service';
 import { confirmAction } from '../../shared/confirm-dialog';
@@ -34,6 +34,11 @@ interface PlanLevel {
   styles: `
     .level { font: var(--mat-sys-label-large); margin: 12px 0 4px; display: flex; justify-content: space-between; }
     .level span { color: var(--mat-sys-on-surface-variant); font: var(--mat-sys-label-medium); }
+    .rank-row { display: flex; align-items: center; gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--mat-sys-outline-variant); }
+    .rank-row .rank { width: 24px; text-align: center; }
+    .rank-row .name { flex: 1; min-width: 0; }
+    .rank-row .muted { color: var(--mat-sys-on-surface-variant); font: var(--mat-sys-label-small); }
+    .rank-row .gpa { font-variant-numeric: tabular-nums; }
   `,
 })
 export class ProgramsPage implements OnInit {
@@ -62,6 +67,9 @@ export class ProgramsPage implements OnInit {
   protected readonly editing = signal<Program | null>(null);
   protected readonly saving = signal(false);
   protected readonly plan = signal<StudyPlanCourse[]>([]);
+  /** Graduates ordered by GPA (bylaw art. 12); null until asked for. */
+  protected readonly ranking = signal<RankingEntry[] | null>(null);
+  protected readonly rankingLoading = signal(false);
   protected readonly planByLevel = computed<PlanLevel[]>(() =>
     this.levels
       .map((level) => {
@@ -92,6 +100,7 @@ export class ProgramsPage implements OnInit {
     requiredCreditHours: [136, [Validators.required, Validators.min(1), Validators.max(400)]],
     requiredElectiveHours: [12, [Validators.required, Validators.min(0), Validators.max(400)]],
     minimumGraduationGpa: [2, [Validators.required, Validators.min(0), Validators.max(4)]],
+    scienceTrackMathCourseId: [null as number | null],
   });
   protected readonly planForm = this.fb.group({
     courseId: [null as number | null, Validators.required],
@@ -134,7 +143,9 @@ export class ProgramsPage implements OnInit {
       requiredCreditHours: program?.requiredCreditHours ?? 136,
       requiredElectiveHours: program?.requiredElectiveHours ?? 12,
       minimumGraduationGpa: program?.minimumGraduationGpa ?? 2,
+      scienceTrackMathCourseId: program?.scienceTrackMathCourseId ?? null,
     });
+    this.ranking.set(null);
     this.planForm.reset({ courseId: null, category: 'Mandatory', recommendedLevel: 1 });
     this.plan.set([]);
     if (program) this.loadPlan(program.id);
@@ -205,6 +216,10 @@ export class ProgramsPage implements OnInit {
     runRequest(this.saving, this.notify, this.api.removeStudyPlanCourse(program.id, course.courseId), () =>
       this.plan.update((list) => list.filter((c) => c.courseId !== course.courseId)),
     );
+  }
+
+  protected loadRanking(programId: number): void {
+    runRequest(this.rankingLoading, this.notify, this.api.ranking(programId), (list) => this.ranking.set(list));
   }
 
   private loadPlan(programId: number): void {

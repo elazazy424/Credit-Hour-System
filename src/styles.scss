@@ -57,7 +57,7 @@ body {
 .chip.info { background: var(--mat-sys-primary-container); color: var(--mat-sys-on-primary-container); }
 
 // Side panel used for create/edit forms
-.edit-drawer { width: min(440px, 100vw); padding: 20px 24px; box-sizing: border-box; }
+.edit-drawer { width: min(440px, 100%); padding: 20px 24px; box-sizing: border-box; }
 .edit-drawer h2 { font: var(--mat-sys-title-large); margin: 0 0 16px; }
 .edit-drawer form { display: flex; flex-direction: column; gap: 12px; }
 .edit-drawer .row { display: flex; gap: 12px; }
@@ -95,7 +95,8 @@ body {
 .mini-table th { text-align: start; font: var(--mat-sys-label-small); color: var(--mat-sys-on-surface-variant); padding: 4px; }
 .mini-table td { padding: 4px; border-top: 1px solid var(--mat-sys-outline-variant); }
 .mini-table td.num, .mini-table th.num { text-align: end; }
-.edit-drawer.wide { width: min(720px, 100vw); }
+.edit-drawer.wide { width: min(720px, 100%); }
 .multiline-tooltip { white-space: pre-line; }
 .filters .hint { font: var(--mat-sys-body-small); color: var(--mat-sys-on-surface-variant); }
 .mini-table a, .edit-drawer a.ltr { color: var(--mat-sys-primary); text-decoration: none; }
+.toggle { align-self: center; }

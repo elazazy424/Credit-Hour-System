@@ -7,7 +7,9 @@ import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { Observable, filter, forkJoin, switchMap } from 'rxjs';
 import { ApiService } from '../../core/api.service';
-import { Enrollment, PrerequisiteWaiver, Semester, Student, Suspension } from '../../core/models';
+import {
+  Enrollment, MinimumLoadException, NonRegistrationWarning, PrerequisiteWaiver, Semester, Student, Suspension, TransferCredit,
+} from '../../core/models';
 import { NotifyService } from '../../core/notify.service';
 import { SemesterService } from '../../core/semester.service';
 import { I18nService, TranslatePipe } from '../../i18n/i18n.service';
@@ -71,6 +73,12 @@ export function semestersWithCourses(enrollments: Enrollment[], semesters: Semes
                 <button mat-menu-item (click)="lateWithdraw(e)"><mat-icon>logout</mat-icon>{{ 'decisions.lateWithdrawal' | t }}</button>
               }
               <button mat-menu-item (click)="excuseAbsence(e)"><mat-icon>event_available</mat-icon>{{ 'decisions.excuseAbsence' | t }}</button>
+              @if (e.status === 'Registered') {
+                <button mat-menu-item (click)="missedFinal(e)"><mat-icon>event_busy</mat-icon>{{ 'decisions.missedFinal' | t }}</button>
+              }
+              @if (e.letterGrade === 'I') {
+                <button mat-menu-item (click)="makeupFinal(e)"><mat-icon>edit_note</mat-icon>{{ 'decisions.makeupFinal' | t }}</button>
+              }
             </mat-menu>
           </div>
         }
@@ -110,6 +118,49 @@ export function semestersWithCourses(enrollments: Enrollment[], semesters: Semes
       } @empty {
         <p class="hint">{{ 'decisions.noWaivers' | t }}</p>
       }
+
+      <div class="block-head">
+        <h4>{{ 'decisions.transfers' | t }}</h4>
+        <button mat-stroked-button (click)="addTransfer()" [disabled]="busy()">{{ 'decisions.addTransfer' | t }}</button>
+      </div>
+      @for (t of transfers(); track t.id) {
+        <div class="item">
+          <div>
+            <strong><span class="ltr">{{ t.courseCode }}</span> · <span class="ltr">{{ t.letter }}</span> ({{ t.mark }})</strong>
+            <span class="hint">{{ 'decisions.transferLine' | t: { course: t.originalCourse, institution: t.institution } }}</span>
+          </div>
+          <button mat-icon-button (click)="removeTransfer(t)" [disabled]="busy()" [matTooltip]="'decisions.removeTransfer' | t"
+                  [attr.aria-label]="'decisions.removeTransfer' | t"><mat-icon>close</mat-icon></button>
+        </div>
+      } @empty {
+        <p class="hint">{{ 'decisions.noTransfers' | t }}</p>
+      }
+
+      <div class="block-head">
+        <h4>{{ 'decisions.minimumLoad' | t }}</h4>
+        <button mat-stroked-button (click)="grantMinimumLoad()" [disabled]="busy()">{{ 'decisions.grantMinimumLoad' | t }}</button>
+      </div>
+      @for (x of minimumLoad(); track x.id) {
+        <div class="item">
+          <div><strong>{{ x.semesterName }}</strong><span class="hint">{{ x.reason }}</span></div>
+          <button mat-icon-button (click)="revokeMinimumLoad(x)" [disabled]="busy()" [matTooltip]="'decisions.revokeMinimumLoad' | t"
+                  [attr.aria-label]="'decisions.revokeMinimumLoad' | t"><mat-icon>close</mat-icon></button>
+        </div>
+      } @empty {
+        <p class="hint">{{ 'decisions.noMinimumLoad' | t }}</p>
+      }
+
+      <div class="block-head">
+        <h4>{{ 'decisions.notRegistered' | t }}</h4>
+      </div>
+      @for (w of notRegistered(); track w.id) {
+        <div class="item">
+          <div><strong>{{ w.semesterName }}</strong><span class="hint">{{ 'decisions.notRegisteredLine' | t }}</span></div>
+          <button mat-stroked-button (click)="excuseNotRegistered(w)" [disabled]="busy()">{{ 'decisions.acceptExcuse' | t }}</button>
+        </div>
+      } @empty {
+        <p class="hint">{{ 'decisions.noNotRegistered' | t }}</p>
+      }
     </section>
   `,
   styles: `
@@ -143,6 +194,9 @@ export class StudentDecisions {
   protected readonly enrollments = signal<Enrollment[]>([]);
   protected readonly suspensions = signal<Suspension[]>([]);
   protected readonly waivers = signal<PrerequisiteWaiver[]>([]);
+  protected readonly transfers = signal<TransferCredit[]>([]);
+  protected readonly minimumLoad = signal<MinimumLoadException[]>([]);
+  protected readonly notRegistered = signal<NonRegistrationWarning[]>([]);
 
   /** Courses a decision can still change: registered, or completed (an excuse can turn a barred F into I). */
   protected readonly actionable = computed(() =>
@@ -167,11 +221,17 @@ export class StudentDecisions {
         enrollments: this.api.studentEnrollments(studentId),
         suspensions: this.api.suspensions(studentId),
         waivers: this.api.waivers(studentId),
+        transfers: this.api.transferCredits(studentId),
+        minimumLoad: this.api.minimumLoadExceptions(studentId),
+        notRegistered: this.api.nonRegistrationWarnings(studentId),
       }),
-      ({ enrollments, suspensions, waivers }) => {
+      ({ enrollments, suspensions, waivers, transfers, minimumLoad, notRegistered }) => {
         this.enrollments.set(enrollments);
         this.suspensions.set(suspensions);
         this.waivers.set(waivers);
+        this.transfers.set(transfers);
+        this.minimumLoad.set(minimumLoad);
+        this.notRegistered.set(notRegistered);
       },
     );
   }
@@ -311,6 +371,129 @@ export class StudentDecisions {
           this.changed.emit();
         }),
       );
+  }
+
+  /** Art. 17: I with 60% of the coursework marks (at most 2 a semester), otherwise W. */
+  protected missedFinal(e: Enrollment): void {
+    this.record(
+      {
+        title: this.i18n.t('decisions.missedFinalTitle', { code: e.courseCode }),
+        message: this.i18n.t('decisions.missedFinalMessage'),
+        confirm: this.i18n.t('decisions.accept'),
+        missedFinal: true,
+      },
+      (d) => this.api.missedFinal(e.id, { examDate: d.examDate, excuseSubmittedOn: d.excuseSubmittedOn, reason: d.reason }),
+      this.i18n.t('decisions.missedFinalRecorded', { code: e.courseCode }),
+    );
+  }
+
+  protected makeupFinal(e: Enrollment): void {
+    this.record(
+      {
+        title: this.i18n.t('decisions.makeupFinalTitle', { code: e.courseCode }),
+        message: this.i18n.t('decisions.makeupFinalMessage'),
+        confirm: this.i18n.t('common.save'),
+        finalMark: true,
+      },
+      (d) => this.api.makeupFinal(e.id, { final: d.final!, reason: d.reason }),
+      this.i18n.t('decisions.makeupRecorded', { code: e.courseCode }),
+    );
+  }
+
+  /** Art. 3: a course passed elsewhere, after academic clearing (not after 75% of the hours). */
+  protected addTransfer(): void {
+    this.busy.set(true);
+    this.api
+      .allCourses()
+      .pipe(
+        switchMap((courses) => {
+          this.busy.set(false);
+          return askDecision(this.dialog, {
+            title: this.i18n.t('decisions.addTransferTitle', { name: this.student().fullName }),
+            message: this.i18n.t('decisions.addTransferMessage'),
+            confirm: this.i18n.t('decisions.addTransfer'),
+            transferCourses: [...courses].sort((a, b) => a.code.localeCompare(b.code)),
+          });
+        }),
+        filter((d): d is DecisionResult => !!d),
+      )
+      .subscribe({
+        next: (d) =>
+          runRequest(
+            this.busy,
+            this.notify,
+            this.api.addTransferCredit(this.student().id, {
+              courseId: d.courseId!, institution: d.institution, originalCourse: d.originalCourse, mark: d.mark!, reason: d.reason,
+            }),
+            (t) => {
+              this.notify.success(this.i18n.t('decisions.transferAdded', { course: t.courseCode }));
+              this.load(this.student().id);
+              this.changed.emit();
+            },
+          ),
+        error: (e: unknown) => {
+          this.busy.set(false);
+          this.notify.error(e);
+        },
+      });
+  }
+
+  protected removeTransfer(t: TransferCredit): void {
+    confirmAction(this.dialog, {
+      title: this.i18n.t('decisions.removeTransfer'),
+      message: this.i18n.t('decisions.removeTransferMessage', { course: t.courseCode }),
+      confirm: this.i18n.t('decisions.removeTransfer'),
+      danger: true,
+    })
+      .pipe(filter((ok) => ok === true))
+      .subscribe(() => this.after(this.api.removeTransferCredit(this.student().id, t.id), 'decisions.transferRemoved'));
+  }
+
+  /** Art. 13: the board lets the student study fewer than 9 hours in a semester. */
+  protected grantMinimumLoad(): void {
+    const taken = new Set(this.minimumLoad().map((x) => x.semesterId));
+    this.record(
+      {
+        title: this.i18n.t('decisions.grantMinimumLoadTitle', { name: this.student().fullName }),
+        message: this.i18n.t('decisions.grantMinimumLoadMessage'),
+        confirm: this.i18n.t('decisions.grantMinimumLoad'),
+        semesters: regularSemesters(this.semesterService.semesters()).filter((s) => !taken.has(s.id)),
+      },
+      (d) => this.api.grantMinimumLoadException(this.student().id, { semesterId: d.semesterId!, reason: d.reason }),
+      this.i18n.t('decisions.minimumLoadGranted'),
+    );
+  }
+
+  protected revokeMinimumLoad(x: MinimumLoadException): void {
+    confirmAction(this.dialog, {
+      title: this.i18n.t('decisions.revokeMinimumLoad'),
+      message: this.i18n.t('decisions.revokeMinimumLoadMessage', { semester: x.semesterName }),
+      confirm: this.i18n.t('decisions.revokeMinimumLoad'),
+      danger: true,
+    })
+      .pipe(filter((ok) => ok === true))
+      .subscribe(() => this.after(this.api.revokeMinimumLoadException(this.student().id, x.id), 'decisions.minimumLoadRevoked'));
+  }
+
+  /** Art. 11: the board accepted the excuse for not registering; the warning goes. */
+  protected excuseNotRegistered(w: NonRegistrationWarning): void {
+    this.record(
+      {
+        title: this.i18n.t('decisions.notRegisteredTitle', { semester: w.semesterName }),
+        message: this.i18n.t('decisions.notRegisteredMessage'),
+        confirm: this.i18n.t('decisions.acceptExcuse'),
+      },
+      (d) => this.api.excuseNonRegistration(this.student().id, w.id, d.reason),
+      this.i18n.t('decisions.notRegisteredExcused'),
+    );
+  }
+
+  private after(request: Observable<unknown>, done: string): void {
+    runRequest(this.busy, this.notify, request, () => {
+      this.notify.success(this.i18n.t(done));
+      this.load(this.student().id);
+      this.changed.emit();
+    });
   }
 
   protected finalChance(): void {
