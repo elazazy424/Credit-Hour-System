@@ -20,5 +20,5 @@ export function enrollmentClass(status: EnrollmentStatus): string {
 }
 
 export function auditClass(status: AuditStatus): string {
-  return status === 'Passed' ? 'chip good' : status === 'InProgress' ? 'chip info' : status === 'Failed' ? 'chip bad' : 'chip';
+  return status === 'Passed' || status === 'Transferred' ? 'chip good' : status === 'PendingPrerequisite' ? 'chip warn' : status === 'InProgress' ? 'chip info' : status === 'Failed' ? 'chip bad' : 'chip';
 }

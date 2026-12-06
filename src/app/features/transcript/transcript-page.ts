@@ -29,6 +29,7 @@ import { runRequest } from '../../shared/run';
         <div class="stat"><span>{{ 'common.earnedHours' | t }}</span><strong>{{ tr.earnedCreditHours }}</strong></div>
         <div class="stat"><span>{{ 'common.standing' | t }}</span>
           <strong><span [class]="standingClass(tr.standing)">{{ 'standing.' + tr.standing | t }}</span></strong></div>
+        <div class="stat"><span>{{ 'transcript.rating' | t }}</span><strong>{{ 'rating.' + tr.rating | t }}</strong></div>
       </div>
 
       @for (sem of tr.semesters; track sem.semesterId) {
@@ -37,6 +38,9 @@ import { runRequest } from '../../shared/run';
             <h2>{{ sem.semesterName }}</h2>
             <span [class]="standingClass(sem.standing)">{{ 'standing.' + sem.standing | t }}</span>
           </div>
+          @if (sem.notRegistered) {
+            <div class="alert bad"><mat-icon>report</mat-icon><div>{{ 'transcript.notRegistered' | t }}</div></div>
+          } @else {
           <table class="mini-table">
             <thead><tr>
               <th>{{ 'common.course' | t }}</th><th class="num">{{ 'common.hours' | t }}</th><th class="num">{{ 'transcript.grade' | t }}</th>
@@ -55,11 +59,33 @@ import { runRequest } from '../../shared/run';
           <p class="totals">
             {{ 'transcript.semesterGpa' | t }} <strong class="ltr">{{ i18n.number(sem.semesterGpa) }}</strong> ·
             {{ 'transcript.cumulative' | t }} <strong class="ltr">{{ i18n.number(sem.cumulativeGpa) }}</strong> ·
-            {{ 'transcript.hours' | t }} <strong>{{ sem.earnedHours }}</strong>
+            {{ 'transcript.hours' | t }} <strong>{{ sem.earnedHours }}</strong> ·
+            {{ 'transcript.rating' | t }} <strong>{{ 'rating.' + sem.rating | t }}</strong>
           </p>
+          }
         </section>
       } @empty {
         <p class="muted">{{ 'transcript.empty' | t }}</p>
+      }
+      @if (tr.transferCredits.length) {
+        <h2 class="section-title">{{ 'transcript.transfers' | t }}</h2>
+        <section class="card">
+          <table class="mini-table">
+            <thead><tr>
+              <th>{{ 'common.course' | t }}</th><th class="num">{{ 'common.hours' | t }}</th><th class="num">{{ 'transcript.grade' | t }}</th>
+            </tr></thead>
+            <tbody>
+              @for (c of tr.transferCredits; track c.id) {
+                <tr>
+                  <td><span class="ltr">{{ c.courseCode }}</span> {{ c.courseTitle }}
+                    <div class="muted small">{{ 'transcript.transferFrom' | t: { course: c.originalCourse, institution: c.institution } }}</div></td>
+                  <td class="num">{{ c.creditHours }}</td>
+                  <td class="num ltr">{{ c.letter }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </section>
       }
       <p class="muted small">{{ 'transcript.note' | t }}</p>
     }

@@ -55,6 +55,7 @@ body {
 
 .alert { display: flex; gap: 12px; align-items: flex-start; border-radius: 12px; padding: 12px 16px; margin: 8px 0 12px; }
 .alert.bad { background: var(--mat-sys-error-container); color: var(--mat-sys-on-error-container); }
+.alert.warn { background: #fff4e0; color: #7a4a00; }
 .alert p { margin: 2px 0 0; }
 
 .chip { display: inline-block; padding: 2px 10px; border-radius: 8px; font: var(--mat-sys-label-medium);

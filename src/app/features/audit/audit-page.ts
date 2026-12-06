@@ -32,10 +32,27 @@ import { runRequest } from '../../shared/run';
           <span>{{ 'audit.electiveHours' | t: { earned: a.earnedElectiveHours, required: a.requiredElectiveHours } }}</span>
           <mat-progress-bar mode="determinate" [value]="percent(a.earnedElectiveHours, a.requiredElectiveHours)" />
         </div>
-        <p>{{ 'audit.gpa' | t }} <strong class="ltr">{{ i18n.number(a.cumulativeGpa) }}</strong>&nbsp;<span class="muted">({{ 'audit.minimum' | t: { gpa: i18n.number(a.minimumGraduationGpa) } }})</span></p>
+        <p>{{ 'audit.gpa' | t }} <strong class="ltr">{{ i18n.number(a.cumulativeGpa) }}</strong>&nbsp;<span class="muted">({{ 'audit.minimum' | t: { gpa: i18n.number(a.minimumGraduationGpa) } }})</span>
+          · {{ 'audit.rating' | t }} <strong>{{ 'rating.' + a.rating | t }}</strong></p>
+        <div class="progress">
+          <span>{{ 'audit.semesters' | t: { studied: a.regularSemestersStudied, minimum: a.minimumRegularSemesters } }}</span>
+          <mat-progress-bar mode="determinate" [value]="percent(a.regularSemestersStudied, a.minimumRegularSemesters)" />
+          <span class="muted">{{ 'audit.studyPeriod' | t: { elapsed: a.regularSemestersElapsed, maximum: a.maximumRegularSemesters } }}</span>
+        </div>
         @if (a.outstandingRequirements.length) {
           <h3>{{ 'audit.outstanding' | t }}</h3>
           <ul>@for (r of a.outstandingRequirements; track $index) { <li>{{ r }}</li> }</ul>
+        }
+      </section>
+
+      <section class="card">
+        <div class="card-head">
+          <h2>{{ 'audit.honours' | t }}</h2>
+          <span class="chip" [class.good]="a.honoursEligible">{{ (a.honoursEligible ? 'audit.honoursYes' : 'audit.honoursNo') | t }}</span>
+        </div>
+        <p class="muted">{{ 'audit.honoursRule' | t }}</p>
+        @if (a.honoursNotes.length) {
+          <ul>@for (n of a.honoursNotes; track $index) { <li>{{ n }}</li> }</ul>
         }
       </section>
 
@@ -85,6 +102,6 @@ export class AuditPage {
   }
 
   protected done(courses: AuditCourse[]): number {
-    return courses.filter((c) => c.status === 'Passed').length;
+    return courses.filter((c) => c.status === 'Passed' || c.status === 'Transferred').length;
   }
 }

@@ -11,7 +11,9 @@ export type CourseCategory = 'Mandatory' | 'Elective';
 export type HoldType = 'Financial' | 'Disciplinary' | 'Administrative' | 'Library';
 export type WaitlistStatus = 'Waiting' | 'Enrolled' | 'Cancelled' | 'Skipped';
 /** Status of a study-plan course in the degree audit. */
-export type AuditStatus = 'Passed' | 'InProgress' | 'Failed' | 'NotTaken';
+export type AuditStatus = 'Passed' | 'Transferred' | 'PendingPrerequisite' | 'InProgress' | 'Failed' | 'NotTaken';
+/** Overall rating from the cumulative GPA (bylaw art. 28). */
+export type Rating = 'Excellent' | 'VeryGood' | 'Good' | 'Pass' | 'Weak' | 'VeryWeak';
 
 /** Teaching days, in timetable order. */
 export const WEEK_DAYS: DayOfWeek[] = ['Saturday', 'Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'];
@@ -79,6 +81,8 @@ export interface Student {
   cumulativeGpa: number;
   earnedCreditHours: number;
   standing: AcademicStanding;
+  rating: Rating;
+  isAuditor: boolean;
 }
 
 export interface StudentDetails {
@@ -144,6 +148,11 @@ export interface RegistrationSummary {
   registrationOpen: boolean;
   activeHolds: string[];
   enrollments: Enrollment[];
+  /** Fewest hours this semester (bylaw art. 13): 9 in a regular semester, 0 in summer or with the board's exception. */
+  minimumHours: number;
+  belowMinimum: boolean;
+  /** Didn't register in the first two weeks: academic warning, no study this semester (art. 11). */
+  notRegisteredWarning: boolean;
 }
 
 /** A section the student can see when registering, and whether they can enroll in it (with the API's reasons if not). */
@@ -214,6 +223,25 @@ export interface TranscriptSemester {
   cumulativeGpa: number;
   earnedHours: number;
   standing: AcademicStanding;
+  rating: Rating;
+  /** The student didn't register for this semester (academic warning, art. 11). */
+  notRegistered: boolean;
+}
+
+/** A course passed elsewhere and counted after academic clearing (bylaw art. 3). */
+export interface TransferCredit {
+  id: number;
+  courseId: number;
+  courseCode: string;
+  courseTitle: string;
+  creditHours: number;
+  institution: string;
+  originalCourse: string;
+  mark: number;
+  letter: string;
+  reason: string;
+  approvedAt: string;
+  approvedBy: string | null;
 }
 
 export interface Transcript {
@@ -225,6 +253,8 @@ export interface Transcript {
   cumulativeGpa: number;
   earnedCreditHours: number;
   standing: AcademicStanding;
+  rating: Rating;
+  transferCredits: TransferCredit[];
 }
 
 export interface AuditCourse {
@@ -250,6 +280,15 @@ export interface DegreeAudit {
   electiveCourses: AuditCourse[];
   eligibleToGraduate: boolean;
   outstandingRequirements: string[];
+  /** Bylaw art. 20: at least 7 regular semesters to graduate, dismissal after 20. */
+  regularSemestersStudied: number;
+  minimumRegularSemesters: number;
+  regularSemestersElapsed: number;
+  maximumRegularSemesters: number;
+  rating: Rating;
+  /** Bylaw art. 12: Very good in every level, within 4 years, never failed or barred. */
+  honoursEligible: boolean;
+  honoursNotes: string[];
 }
 
 export interface AppNotification {

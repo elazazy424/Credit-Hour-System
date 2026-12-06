@@ -44,6 +44,14 @@ const ACTIVE: Enrollment['status'][] = ['Registered', 'PendingApproval'];
         </div>
         <p>{{ 'registration.hours' | t: { registered: s.registeredHours, maximum: s.maximumHours } }}</p>
         <mat-progress-bar mode="determinate" [value]="(s.registeredHours / (s.maximumHours || 1)) * 100" />
+        @if (s.minimumHours > 0) {
+          <p class="muted">{{ 'registration.minimum' | t: { minimum: s.minimumHours } }}</p>
+        }
+        @if (s.notRegisteredWarning) {
+          <div class="alert bad"><mat-icon>report</mat-icon><div>{{ 'registration.notRegisteredWarning' | t }}</div></div>
+        } @else if (s.belowMinimum && s.registeredHours > 0) {
+          <div class="alert warn"><mat-icon>trending_down</mat-icon><div>{{ 'registration.belowMinimum' | t: { minimum: s.minimumHours } }}</div></div>
+        }
         @if (semesters.selected(); as sem) {
           <p class="muted">{{ 'registration.deadlines' | t: { addDrop: i18n.date(sem.addDropDeadline), withdraw: i18n.date(sem.withdrawDeadline) } }}</p>
         }

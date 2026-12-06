@@ -61,6 +61,9 @@ export const AR: Dictionary = {
     noClasses: 'لا توجد محاضرات اليوم.',
   },
   registration: {
+    minimum: 'الحد الأدنى هذا الفصل: {minimum} ساعات.',
+    belowMinimum: 'ساعاتك أقل من الحد الأدنى {minimum} ساعات. أضف مقررات أو اسأل شؤون الطلاب إن كان المجلس يسمح باستثناء.',
+    notRegisteredWarning: 'لم تسجل في أول أسبوعين من هذا الفصل، لذلك حصلت على إنذار أكاديمي ولا يمكنك الدراسة هذا الفصل. إن كان لديك عذر فقدّمه لشؤون الطلاب.',
     open: 'التسجيل مفتوح',
     closed: 'التسجيل مغلق',
     hours: '{registered} من {maximum} ساعة معتمدة مسجلة',
@@ -93,6 +96,10 @@ export const AR: Dictionary = {
   },
   timetable: { today: 'اليوم', empty: 'لا توجد محاضرات في هذا الفصل.' },
   transcript: {
+    rating: 'التقدير',
+    notRegistered: 'لم يسجل في هذا الفصل: إنذار أكاديمي.',
+    transfers: 'المقررات المعادلة',
+    transferFrom: '{course}، {institution}',
     pdf: 'تنزيل PDF',
     grade: 'التقدير',
     semesterGpa: 'المعدل الفصلي',
@@ -102,6 +109,13 @@ export const AR: Dictionary = {
     note: 'المقررات الباهتة لا تُحتسب في المعدل (محاولة سابقة لمقرر معاد، أو انسحاب).',
   },
   audit: {
+    rating: 'التقدير العام',
+    semesters: 'الفصول الرئيسية المدروسة: {studied} من {minimum} على الأقل',
+    studyPeriod: '{elapsed} من {maximum} فصلاً رئيسياً كحد أقصى منذ القبول (دون فصول إيقاف القيد).',
+    honours: 'مرتبة الشرف',
+    honoursYes: 'في الطريق إليها',
+    honoursNo: 'غير مستحقة',
+    honoursRule: 'تقدير جيد جداً (3.0) فأعلى في كل مستوى، والتخرج خلال 4 سنوات، دون رسوب في أي مقرر أو حرمان من امتحان.',
     eligible: 'مستوفٍ لشروط التخرج',
     notYet: 'لم تستوفِ شروط التخرج بعد',
     totalHours: '{earned} من {required} ساعة معتمدة',
@@ -120,6 +134,7 @@ export const AR: Dictionary = {
     empty: 'لا توجد إشعارات.',
   },
   standing: { Good: 'جيد', DeansList: 'قائمة العميد', Probation: 'إنذار أكاديمي', FinalWarning: 'إنذار نهائي', Dismissed: 'مفصول' },
+  rating: { Excellent: 'ممتاز', VeryGood: 'جيد جداً', Good: 'جيد', Pass: 'مقبول', Weak: 'ضعيف', VeryWeak: 'ضعيف جداً' },
   holdType: { Financial: 'مالي', Disciplinary: 'تأديبي', Administrative: 'إداري', Library: 'المكتبة' },
   enrollmentStatus: {
     PendingApproval: 'بانتظار المرشد',
@@ -129,7 +144,7 @@ export const AR: Dictionary = {
     Rejected: 'مرفوض',
     Completed: 'مكتمل',
   },
-  auditStatus: { Passed: 'ناجح', InProgress: 'قيد الدراسة', Failed: 'راسب', NotTaken: 'لم يُدرس' },
+  auditStatus: { Passed: 'ناجح', Transferred: 'معادل', PendingPrerequisite: 'معلق على متطلب سابق', InProgress: 'قيد الدراسة', Failed: 'راسب', NotTaken: 'لم يُدرس' },
   meetingType: { Lecture: 'محاضرة', Lab: 'معمل', Tutorial: 'سكشن' },
   day: {
     Saturday: 'السبت', Sunday: 'الأحد', Monday: 'الاثنين', Tuesday: 'الثلاثاء',

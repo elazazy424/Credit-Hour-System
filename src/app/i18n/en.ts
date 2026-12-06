@@ -60,6 +60,9 @@ export const EN = {
     noClasses: 'No classes today.',
   },
   registration: {
+    minimum: 'Minimum this semester: {minimum} hours.',
+    belowMinimum: 'You hold fewer than the minimum of {minimum} hours. Add courses, or ask the registrar if the board allows an exception.',
+    notRegisteredWarning: 'You didn’t register in the first two weeks of this semester, so you have an academic warning and can’t study this semester. If you have an excuse, take it to the registrar.',
     open: 'Registration open',
     closed: 'Registration closed',
     hours: '{registered} of {maximum} credit hours registered',
@@ -92,6 +95,10 @@ export const EN = {
   },
   timetable: { today: 'Today', empty: 'No classes this semester.' },
   transcript: {
+    rating: 'Rating',
+    notRegistered: 'Not registered this semester: academic warning.',
+    transfers: 'Transferred courses',
+    transferFrom: '{course}, {institution}',
     pdf: 'Download PDF',
     grade: 'Grade',
     semesterGpa: 'Semester GPA',
@@ -101,6 +108,13 @@ export const EN = {
     note: 'Greyed courses don’t count in the GPA (an earlier attempt of a retaken course, or W).',
   },
   audit: {
+    rating: 'Rating',
+    semesters: 'Regular semesters studied: {studied} of at least {minimum}',
+    studyPeriod: '{elapsed} of at most {maximum} regular semesters since admission (suspensions not counted).',
+    honours: 'Honours',
+    honoursYes: 'On track',
+    honoursNo: 'Not eligible',
+    honoursRule: 'Very good (3.0) or above in every level, graduating within 4 years, never failing a course or being barred from an exam.',
     eligible: 'Eligible to graduate',
     notYet: 'Not yet eligible',
     totalHours: '{earned} of {required} credit hours',
@@ -119,6 +133,7 @@ export const EN = {
     empty: 'No notifications.',
   },
   standing: { Good: 'Good', DeansList: "Dean's list", Probation: 'Probation', FinalWarning: 'Final warning', Dismissed: 'Dismissed' },
+  rating: { Excellent: 'Excellent', VeryGood: 'Very good', Good: 'Good', Pass: 'Pass', Weak: 'Weak', VeryWeak: 'Very weak' },
   holdType: { Financial: 'Financial', Disciplinary: 'Disciplinary', Administrative: 'Administrative', Library: 'Library' },
   enrollmentStatus: {
     PendingApproval: 'Awaiting advisor',
@@ -128,7 +143,7 @@ export const EN = {
     Rejected: 'Rejected',
     Completed: 'Completed',
   },
-  auditStatus: { Passed: 'Passed', InProgress: 'In progress', Failed: 'Failed', NotTaken: 'Not taken' },
+  auditStatus: { Passed: 'Passed', Transferred: 'Transferred', PendingPrerequisite: 'Held for a prerequisite', InProgress: 'In progress', Failed: 'Failed', NotTaken: 'Not taken' },
   meetingType: { Lecture: 'Lecture', Lab: 'Lab', Tutorial: 'Tutorial' },
   day: {
     Saturday: 'Saturday', Sunday: 'Sunday', Monday: 'Monday', Tuesday: 'Tuesday',
