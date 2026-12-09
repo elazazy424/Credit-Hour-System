@@ -229,6 +229,18 @@ export interface TranscriptSemester {
 }
 
 /** A course passed elsewhere and counted after academic clearing (bylaw art. 3). */
+/** A course of the catalog: what it covers and its weekly teaching hours (bylaw part 2). */
+export interface CourseInfo {
+  id: number;
+  code: string;
+  title: string;
+  description: string | null;
+  creditHours: number;
+  lectureHours: number;
+  exerciseHours: number;
+  practicalHours: number;
+}
+
 export interface TransferCredit {
   id: number;
   courseId: number;

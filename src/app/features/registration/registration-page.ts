@@ -9,7 +9,7 @@ import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { catchError, filter, forkJoin, of } from 'rxjs';
 import { ApiService } from '../../core/api.service';
 import { AuthService } from '../../core/auth.service';
-import { AvailableSection, Enrollment, RegistrationSummary, WaitlistEntry } from '../../core/models';
+import { AvailableSection, CourseInfo, Enrollment, RegistrationSummary, WaitlistEntry } from '../../core/models';
 import { NotifyService } from '../../core/notify.service';
 import { SemesterService } from '../../core/semester.service';
 import { I18nService, TranslatePipe } from '../../i18n/i18n.service';
@@ -115,6 +115,23 @@ const ACTIVE: Enrollment['status'][] = ['Registered', 'PendingApproval'];
             {{ 'registration.seats' | t: { taken: a.section.enrolledCount, capacity: a.section.capacity } }}
             @if (a.section.waitlistCount) { · {{ 'registration.waiting' | t: { count: a.section.waitlistCount } }} }</span>
           @for (line of meetings(a); track $index) { <span class="meeting">{{ line }}</span> }
+          <button mat-button class="details-toggle" (click)="toggleDetails(a.section.courseId)"
+                  [attr.aria-expanded]="openDetails() === a.section.courseId">
+            <mat-icon>{{ openDetails() === a.section.courseId ? 'expand_less' : 'expand_more' }}</mat-icon>
+            {{ 'registration.details' | t }}
+          </button>
+          @if (openDetails() === a.section.courseId) {
+            @if (details()[a.section.courseId]; as c) {
+              <div class="details">
+                @if (c.lectureHours || c.exerciseHours || c.practicalHours) {
+                  <span class="muted">{{ 'registration.weekly' | t: { lecture: c.lectureHours, exercise: c.exerciseHours, lab: c.practicalHours } }}</span>
+                }
+                <p dir="auto">{{ c.description || ('registration.noDescription' | t) }}</p>
+              </div>
+            } @else {
+              <mat-progress-bar mode="indeterminate" />
+            }
+          }
 
           @if (!a.canEnroll && a.reasons.length) {
             <ul class="reasons">@for (r of a.reasons; track $index) { <li>{{ r }}</li> }</ul>
@@ -144,6 +161,9 @@ const ACTIVE: Enrollment['status'][] = ['Registered', 'PendingApproval'];
     .grow { flex: 1; min-width: 200px; display: flex; flex-direction: column; gap: 2px; }
     .section-card { display: flex; flex-direction: column; gap: 4px; }
     .meeting { font: var(--mat-sys-body-small); }
+    .details-toggle { align-self: flex-start; margin-inline-start: -12px; }
+    .details { display: flex; flex-direction: column; gap: 4px; }
+    .details p { margin: 0; font: var(--mat-sys-body-small); white-space: pre-line; }
     .reasons { margin: 4px 0; padding-inline-start: 20px; color: var(--mat-sys-error); font: var(--mat-sys-body-small); }
     .available-head { margin: 24px 0 0; }
     .available-head .section-title { margin: 0; }
@@ -167,6 +187,9 @@ export class RegistrationPage {
   protected readonly available = signal<AvailableSection[]>([]);
   private readonly waitlist = signal<WaitlistEntry[]>([]);
   protected readonly search = signal('');
+  /** The course whose details are shown, and the details loaded so far (by course id). */
+  protected readonly openDetails = signal<number | null>(null);
+  protected readonly details = signal<Record<number, CourseInfo>>({});
   protected readonly show = signal<'open' | 'all'>('open');
   private readonly reload = signal(0);
 
@@ -282,5 +305,21 @@ export class RegistrationPage {
 
   private refresh(): void {
     this.reload.update((n) => n + 1);
+  }
+
+  protected toggleDetails(courseId: number): void {
+    if (this.openDetails() === courseId) {
+      this.openDetails.set(null);
+      return;
+    }
+    this.openDetails.set(courseId);
+    if (this.details()[courseId]) return;
+    this.api.course(courseId).subscribe({
+      next: (c) => this.details.update((all) => ({ ...all, [courseId]: c })),
+      error: (e: unknown) => {
+        this.openDetails.set(null);
+        this.notify.error(e);
+      },
+    });
   }
 }

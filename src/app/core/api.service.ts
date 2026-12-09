@@ -3,8 +3,7 @@ import { Injectable, inject } from '@angular/core';
 import { Observable, forkJoin, map, of, switchMap } from 'rxjs';
 import {
   AppNotification, AvailableSection, DegreeAudit, EnrollOutcome, Enrollment, Hold, PagedResult, RegistrationSummary, Semester,
-  StudentDetails, TimetableEntry, Transcript, WaitlistEntry,
-} from './models';
+  StudentDetails, TimetableEntry, Transcript, WaitlistEntry, CourseInfo } from './models';
 
 export const API = '/api/v1';
 
@@ -55,6 +54,10 @@ export class ApiService {
   // Registration
   registration(studentId: number, semesterId: number): Observable<RegistrationSummary> {
     return this.http.get<RegistrationSummary>(`${API}/students/${studentId}/registration/${semesterId}`);
+  }
+
+  course(courseId: number): Observable<CourseInfo> {
+    return this.http.get<CourseInfo>(`${API}/courses/${courseId}`);
   }
 
   availableSections(studentId: number, semesterId: number): Observable<AvailableSection[]> {

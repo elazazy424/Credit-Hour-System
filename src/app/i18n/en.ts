@@ -60,6 +60,9 @@ export const EN = {
     noClasses: 'No classes today.',
   },
   registration: {
+    details: 'Course details',
+    weekly: 'Each week: {lecture} h lecture · {exercise} h exercise · {lab} h lab',
+    noDescription: 'No description yet.',
     minimum: 'Minimum this semester: {minimum} hours.',
     belowMinimum: 'You hold fewer than the minimum of {minimum} hours. Add courses, or ask the registrar if the board allows an exception.',
     notRegisteredWarning: 'You didn’t register in the first two weeks of this semester, so you have an academic warning and can’t study this semester. If you have an excuse, take it to the registrar.',
