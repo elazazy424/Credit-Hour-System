@@ -100,6 +100,7 @@ export const AR: Dictionary = {
     notRegistered: 'لم يسجل في هذا الفصل: إنذار أكاديمي.',
     transfers: 'المقررات المعادلة',
     transferFrom: '{course}، {institution}',
+    semesterSystem: 'النظام الفصلي (النجاح من 50%)',
     pdf: 'تنزيل PDF',
     grade: 'التقدير',
     semesterGpa: 'المعدل الفصلي',
@@ -126,6 +127,10 @@ export const AR: Dictionary = {
     mandatory: 'المقررات الإجبارية',
     elective: 'المقررات الاختيارية',
     level: 'المستوى {level}',
+    semesterN: 'الفصل {semester}',
+    groups: 'مجموعات المتطلبات',
+    groupHours: '{earned} من {required} ساعة',
+    groupDone: 'مكتملة',
     none: 'لا يوجد في الخطة الدراسية.',
   },
   notifications: {

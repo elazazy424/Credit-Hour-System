@@ -32,6 +32,16 @@ import { runRequest } from '../../shared/run';
           <span>{{ 'audit.electiveHours' | t: { earned: a.earnedElectiveHours, required: a.requiredElectiveHours } }}</span>
           <mat-progress-bar mode="determinate" [value]="percent(a.earnedElectiveHours, a.requiredElectiveHours)" />
         </div>
+        @if (a.requirementGroups?.length) {
+          <h3>{{ 'audit.groups' | t }}</h3>
+          @for (g of a.requirementGroups; track g.name) {
+            <div class="progress">
+              <span>{{ g.name }} · {{ 'audit.groupHours' | t: { earned: g.earnedHours, required: g.requiredHours } }}
+                @if (g.completed) { <mat-icon class="done" [attr.aria-label]="'audit.groupDone' | t">check_circle</mat-icon> }</span>
+              <mat-progress-bar mode="determinate" [value]="percent(g.earnedHours, g.requiredHours)" />
+            </div>
+          }
+        }
         <p>{{ 'audit.gpa' | t }} <strong class="ltr">{{ i18n.number(a.cumulativeGpa) }}</strong>&nbsp;<span class="muted">({{ 'audit.minimum' | t: { gpa: i18n.number(a.minimumGraduationGpa) } }})</span>
           · {{ 'audit.rating' | t }} <strong>{{ 'rating.' + a.rating | t }}</strong></p>
         <div class="progress">
@@ -63,7 +73,9 @@ import { runRequest } from '../../shared/run';
             <div class="course">
               <div class="grow">
                 <strong dir="auto"><span class="ltr">{{ c.courseCode }}</span> · {{ c.courseTitle }}</strong>
-                <span class="muted">{{ 'common.hoursCount' | t: { count: c.creditHours } }} · {{ 'audit.level' | t: { level: c.recommendedLevel } }}</span>
+                <span class="muted">{{ 'common.hoursCount' | t: { count: c.creditHours } }} · {{ 'audit.level' | t: { level: c.recommendedLevel } }}
+                  @if (c.recommendedSemester) { · {{ 'audit.semesterN' | t: { semester: c.recommendedSemester } }} }
+                  @if (c.requirementGroup) { · {{ c.requirementGroup }} }</span>
               </div>
               @if (c.letter) { <strong class="ltr">{{ c.letter }}</strong> }
               <span [class]="auditClass(c.status)">{{ 'auditStatus.' + c.status | t }}</span>
@@ -82,6 +94,7 @@ import { runRequest } from '../../shared/run';
     .course { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-top: 1px solid var(--mat-sys-outline-variant); }
     .course:first-of-type { border-top: 0; }
     .grow { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+    .done { font-size: 18px; width: 18px; height: 18px; vertical-align: middle; color: #17602a; }
   `,
 })
 export class AuditPage {

@@ -242,6 +242,8 @@ export interface TransferCredit {
   reason: string;
   approvedAt: string;
   approvedBy: string | null;
+  /** Passed under the semester system: converted with table 2 of bylaw art. 2 (50% passes). */
+  fromSemesterSystem: boolean;
 }
 
 export interface Transcript {
@@ -265,6 +267,18 @@ export interface AuditCourse {
   recommendedLevel: number;
   status: AuditStatus;
   letter: string | null;
+  /** 1 or 2 of the recommended level in the suggested plan; null for courses taken any time. */
+  recommendedSemester: number | null;
+  /** The part of the program's hours it counts toward, e.g. "Humanities and social sciences". */
+  requirementGroup: string | null;
+}
+
+/** One part of the program's hours (bylaw part 2) and the hours of it passed so far. */
+export interface RequirementGroupAudit {
+  name: string;
+  requiredHours: number;
+  earnedHours: number;
+  completed: boolean;
 }
 
 export interface DegreeAudit {
@@ -289,6 +303,7 @@ export interface DegreeAudit {
   /** Bylaw art. 12: Very good in every level, within 4 years, never failed or barred. */
   honoursEligible: boolean;
   honoursNotes: string[];
+  requirementGroups: RequirementGroupAudit[] | null;
 }
 
 export interface AppNotification {

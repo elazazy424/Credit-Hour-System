@@ -99,6 +99,7 @@ export const EN = {
     notRegistered: 'Not registered this semester: academic warning.',
     transfers: 'Transferred courses',
     transferFrom: '{course}, {institution}',
+    semesterSystem: 'semester system (50% passes)',
     pdf: 'Download PDF',
     grade: 'Grade',
     semesterGpa: 'Semester GPA',
@@ -125,6 +126,10 @@ export const EN = {
     mandatory: 'Mandatory courses',
     elective: 'Elective courses',
     level: 'Level {level}',
+    semesterN: 'semester {semester}',
+    groups: 'Requirement groups',
+    groupHours: '{earned} of {required} hours',
+    groupDone: 'Completed',
     none: 'None in the study plan.',
   },
   notifications: {

@@ -78,7 +78,8 @@ import { runRequest } from '../../shared/run';
               @for (c of tr.transferCredits; track c.id) {
                 <tr>
                   <td><span class="ltr">{{ c.courseCode }}</span> {{ c.courseTitle }}
-                    <div class="muted small">{{ 'transcript.transferFrom' | t: { course: c.originalCourse, institution: c.institution } }}</div></td>
+                    <div class="muted small">{{ 'transcript.transferFrom' | t: { course: c.originalCourse, institution: c.institution } }}
+                      @if (c.fromSemesterSystem) { · {{ 'transcript.semesterSystem' | t }} }</div></td>
                   <td class="num">{{ c.creditHours }}</td>
                   <td class="num ltr">{{ c.letter }}</td>
                 </tr>
