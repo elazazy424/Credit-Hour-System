@@ -42,6 +42,8 @@ export interface DecisionResult {
   institution: string;
   originalCourse: string;
   mark: number | null;
+  /** The course was passed under the semester system: table 2 of art. 2 converts the mark (50% passes). */
+  fromSemesterSystem: boolean;
   /** The board's decision or reason; kept in the audit log. */
   reason: string;
 }
@@ -106,10 +108,12 @@ export interface DecisionResult {
             </mat-form-field>
             <mat-form-field>
               <mat-label>{{ 'decisions.mark' | t }}</mat-label>
-              <input matInput type="number" formControlName="mark" min="60" max="100" />
+              <input matInput type="number" formControlName="mark" min="50" max="100" />
               @if (form.controls.mark.invalid) { <mat-error>{{ 'decisions.markRange' | t }}</mat-error> }
             </mat-form-field>
           </div>
+          <mat-slide-toggle formControlName="fromSemesterSystem">{{ 'decisions.fromSemesterSystem' | t }}</mat-slide-toggle>
+          <p class="hint">{{ 'decisions.fromSemesterSystemHint' | t }}</p>
         }
         @if (data.missedFinal) {
           <div class="row">
@@ -175,7 +179,8 @@ export class DecisionDialog {
     final: this.fb.control<number | null>(null, this.data.finalMark ? [Validators.required, Validators.min(0), Validators.max(60)] : []),
     institution: this.fb.control('', this.data.transferCourses ? [Validators.required, Validators.maxLength(200)] : []),
     originalCourse: this.fb.control('', this.data.transferCourses ? [Validators.required, Validators.maxLength(200)] : []),
-    mark: this.fb.control<number | null>(null, this.data.transferCourses ? [Validators.required, Validators.min(60), Validators.max(100)] : []),
+    mark: this.fb.control<number | null>(null, this.data.transferCourses ? [Validators.required, Validators.min(50), Validators.max(100)] : []),
+    fromSemesterSystem: this.fb.control(false),
     reason: this.fb.control('', [Validators.required, Validators.minLength(3), Validators.maxLength(500)]),
   });
   protected readonly excuseAccepted = toSignal(this.form.controls.excuseAccepted.valueChanges, { initialValue: false });

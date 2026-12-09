@@ -124,6 +124,44 @@
       </form>
 
       @if (editing(); as program) {
+        <h3 class="sub">{{ 'programs.groups' | t }}</h3>
+        <p class="hint">{{ 'programs.groupsHint' | t }}</p>
+        @for (g of groups(); track g.id) {
+          <div class="group-row">
+            <span class="name">{{ g.name }}</span>
+            <span class="hours" [class.chip]="g.plannedHours < g.requiredHours" [class.warn]="g.plannedHours < g.requiredHours">
+              {{ 'programs.groupHours' | t: { planned: g.plannedHours, required: g.requiredHours } }}
+            </span>
+            <button mat-icon-button (click)="editGroup(g)" [disabled]="saving()" [attr.aria-label]="'common.edit' | t">
+              <mat-icon>edit</mat-icon>
+            </button>
+            <button mat-icon-button (click)="removeGroup(g)" [disabled]="saving()" [attr.aria-label]="'common.delete' | t">
+              <mat-icon>close</mat-icon>
+            </button>
+          </div>
+        } @empty {
+          <p class="hint">{{ 'programs.noGroups' | t }}</p>
+        }
+        @if (groups().length > 0 && groupsTotal() !== program.requiredCreditHours) {
+          <p class="chip warn">{{ 'programs.groupsTotal' | t: { total: groupsTotal(), required: program.requiredCreditHours } }}</p>
+        }
+        <form class="add-requisite" [formGroup]="groupForm" (ngSubmit)="saveGroup()">
+          <mat-form-field class="course">
+            <mat-label>{{ 'programs.groupName' | t }}</mat-label>
+            <input matInput formControlName="name" />
+          </mat-form-field>
+          <mat-form-field class="grow">
+            <mat-label>{{ 'programs.groupRequired' | t }}</mat-label>
+            <input matInput type="number" formControlName="requiredHours" min="0" max="400" />
+          </mat-form-field>
+          @if (editingGroup()) {
+            <button mat-button type="button" (click)="resetGroupForm()">{{ 'common.cancel' | t }}</button>
+          }
+          <button mat-stroked-button type="submit" [disabled]="saving() || groupForm.invalid">
+            {{ (editingGroup() ? 'common.save' : 'common.add') | t }}
+          </button>
+        </form>
+
         <h3 class="sub">{{ 'programs.studyPlan' | t }}</h3>
         <div class="facts">
           <div><span>{{ 'category.Mandatory' | t }}</span><strong>{{ planHours().mandatory }}</strong></div>
@@ -132,19 +170,28 @@
         </div>
         @for (group of planByLevel(); track group.level) {
           <div class="level">{{ 'programs.level' | t: { level: group.level } }} <span>{{ 'programs.levelHours' | t: { hours: group.hours } }}</span></div>
-          @for (c of group.courses; track c.courseId) {
-            <div class="requisite">
-              <button type="button" class="chip chip-button" [class.info]="c.category === 'Elective'" [disabled]="saving()"
-                      (click)="updatePlanCourse(c, { category: c.category === 'Mandatory' ? 'Elective' : 'Mandatory' })"
-                      [attr.aria-label]="'programs.toggleCategory' | t">
-                {{ 'category.' + c.category | t }}
-              </button>
-              <span class="ltr">{{ c.courseCode }}</span>
-              <span class="name">{{ c.courseTitle }}</span>
-              <button mat-icon-button (click)="removeFromPlan(c)" [disabled]="saving()" [attr.aria-label]="'common.remove' | t">
-                <mat-icon>close</mat-icon>
-              </button>
+          @for (part of group.semesters; track part.semester) {
+            <div class="semester">
+              {{ (part.semester ? 'programs.semesterN' : 'programs.anySemester') | t: { semester: part.semester ?? '' } }}
+              · {{ 'programs.levelHours' | t: { hours: part.hours } }}
             </div>
+            @for (c of part.courses; track c.courseId) {
+              <div class="requisite">
+                <button type="button" class="chip chip-button" [class.info]="c.category === 'Elective'" [disabled]="saving()"
+                        (click)="updatePlanCourse(c, { category: c.category === 'Mandatory' ? 'Elective' : 'Mandatory' })"
+                        [attr.aria-label]="'programs.toggleCategory' | t">
+                  {{ 'category.' + c.category | t }}
+                </button>
+                <span class="ltr">{{ c.courseCode }}</span>
+                <span class="name">{{ c.courseTitle }} @if (c.requirementGroupName) { <span class="group">· {{ c.requirementGroupName }}</span> }</span>
+                <button mat-icon-button (click)="editPlanCourse(c)" [disabled]="saving()" [attr.aria-label]="'common.edit' | t">
+                  <mat-icon>edit</mat-icon>
+                </button>
+                <button mat-icon-button (click)="removeFromPlan(c)" [disabled]="saving()" [attr.aria-label]="'common.remove' | t">
+                  <mat-icon>close</mat-icon>
+                </button>
+              </div>
+            }
           }
         } @empty {
           <p class="hint">{{ 'programs.emptyPlan' | t }}</p>
@@ -173,7 +220,30 @@
               }
             </mat-select>
           </mat-form-field>
-          <button mat-stroked-button type="submit" [disabled]="saving() || planForm.invalid">{{ 'common.add' | t }}</button>
+          <mat-form-field class="grow">
+            <mat-label>{{ 'programs.semesterLabel' | t }}</mat-label>
+            <mat-select formControlName="recommendedSemester">
+              <mat-option [value]="null">{{ 'programs.anySemester' | t }}</mat-option>
+              @for (n of semesterChoices; track n) {
+                <mat-option [value]="n">{{ 'programs.semesterN' | t: { semester: n } }}</mat-option>
+              }
+            </mat-select>
+          </mat-form-field>
+          <mat-form-field class="course">
+            <mat-label>{{ 'programs.group' | t }}</mat-label>
+            <mat-select formControlName="requirementGroupId">
+              <mat-option [value]="null">{{ 'common.none' | t }}</mat-option>
+              @for (g of groups(); track g.id) {
+                <mat-option [value]="g.id">{{ g.name }}</mat-option>
+              }
+            </mat-select>
+          </mat-form-field>
+          @if (planEditing()) {
+            <button mat-button type="button" (click)="resetPlanForm()">{{ 'common.cancel' | t }}</button>
+          }
+          <button mat-stroked-button type="submit" [disabled]="saving() || planForm.invalid">
+            {{ (planEditing() ? 'common.save' : 'common.add') | t }}
+          </button>
         </form>
 
         <h3 class="sub">{{ 'programs.ranking' | t }}</h3>

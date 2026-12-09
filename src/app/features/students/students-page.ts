@@ -77,6 +77,7 @@ export class StudentsPage implements OnInit {
     status: ['Active' as StudentStatus, Validators.required],
     secondaryTrack: ['Mathematics' as SecondaryTrack],
     isAuditor: [false],
+    failedAtPreviousInstitution: [false],
   });
 
   constructor() {
@@ -114,7 +115,7 @@ export class StudentsPage implements OnInit {
     this.form.reset({
       studentNumber: '', fullName: '', email: '', nationalId: '', dateOfBirth: '', phone: '',
       programId: this.filter().programId, advisorId: null, admissionYear: new Date().getFullYear(), status: 'Active',
-      secondaryTrack: 'Mathematics', isAuditor: false,
+      secondaryTrack: 'Mathematics', isAuditor: false, failedAtPreviousInstitution: false,
     });
     this.panelOpen.set(true);
   }
@@ -129,6 +130,7 @@ export class StudentsPage implements OnInit {
           studentNumber: s.studentNumber, fullName: s.fullName, email: s.email, nationalId: details.nationalId ?? '',
           dateOfBirth: details.dateOfBirth ?? '', phone: s.phone ?? '', programId: s.programId, advisorId: s.advisorId,
           admissionYear: s.admissionYear, status: s.status, secondaryTrack: s.secondaryTrack, isAuditor: s.isAuditor,
+          failedAtPreviousInstitution: s.failedAtPreviousInstitution,
         });
         this.panelOpen.set(true);
       },

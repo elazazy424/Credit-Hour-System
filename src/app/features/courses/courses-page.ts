@@ -58,6 +58,8 @@ export class CoursesPage implements OnInit {
   protected readonly panelOpen = signal(false);
   protected readonly editing = signal<Course | null>(null);
   protected readonly saving = signal(false);
+  /** Courses this one can continue (art. 22): any other course. */
+  protected readonly continuesCandidates = computed(() => this.allCourses().filter((c) => c.id !== this.editing()?.id));
   protected readonly requisiteCandidates = computed(() => {
     const course = this.editing();
     if (!course) return [];
@@ -76,6 +78,8 @@ export class CoursesPage implements OnInit {
     hasPracticalExam: [false],
     isPassFail: [false],
     minimumEarnedHours: [null as number | null, [Validators.min(0), Validators.max(400)]],
+    isHumanities: [false],
+    continuesCourseId: [null as number | null],
   });
   protected readonly requisiteForm = this.fb.group({
     requiredCourseId: [null as number | null, Validators.required],
@@ -115,6 +119,8 @@ export class CoursesPage implements OnInit {
       hasPracticalExam: course?.hasPracticalExam ?? false,
       isPassFail: course?.isPassFail ?? false,
       minimumEarnedHours: course?.minimumEarnedHours ?? null,
+      isHumanities: course?.isHumanities ?? false,
+      continuesCourseId: course?.continuesCourseId ?? null,
     });
     this.requisiteForm.reset({ requiredCourseId: null, type: 'Prerequisite' });
     this.panelOpen.set(true);

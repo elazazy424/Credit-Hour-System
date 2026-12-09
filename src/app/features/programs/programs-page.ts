@@ -11,15 +11,30 @@ import { MatSidenavModule } from '@angular/material/sidenav';
 import { MatTableModule } from '@angular/material/table';
 import { filter, switchMap } from 'rxjs';
 import { ApiService } from '../../core/api.service';
-import { Course, CourseCategory, Department, Program, ProgramRequest, RankingEntry, StudyPlanCourse } from '../../core/models';
+import { Course, CourseCategory, Department, Program, ProgramRequest, RankingEntry, RequirementGroup, StudyPlanCourse } from '../../core/models';
 import { NotifyService } from '../../core/notify.service';
 import { I18nService, TranslatePipe } from '../../i18n/i18n.service';
 import { confirmAction } from '../../shared/confirm-dialog';
 import { matches, runRequest } from '../../shared/run';
 
+interface PlanSemester {
+  /** 1 or 2; null for courses taken any time (electives, the summer training). */
+  semester: number | null;
+  courses: StudyPlanCourse[];
+  hours: number;
+}
+
+/** Where a course sits in the plan. */
+interface PlanPlacement {
+  category: CourseCategory;
+  recommendedLevel: number;
+  recommendedSemester: number | null;
+  requirementGroupId: number | null;
+}
+
 interface PlanLevel {
   level: number;
-  courses: StudyPlanCourse[];
+  semesters: PlanSemester[];
   hours: number;
 }
 
@@ -39,6 +54,11 @@ interface PlanLevel {
     .rank-row .name { flex: 1; min-width: 0; }
     .rank-row .muted { color: var(--mat-sys-on-surface-variant); font: var(--mat-sys-label-small); }
     .rank-row .gpa { font-variant-numeric: tabular-nums; }
+    .semester { font: var(--mat-sys-label-medium); color: var(--mat-sys-on-surface-variant); margin: 6px 0 2px; }
+    .group-row { display: flex; align-items: center; gap: 8px; padding: 4px 0; border-bottom: 1px solid var(--mat-sys-outline-variant); }
+    .group-row .name { flex: 1; min-width: 0; }
+    .group-row .hours { font-variant-numeric: tabular-nums; }
+    .requisite .group { color: var(--mat-sys-on-surface-variant); font: var(--mat-sys-label-small); }
   `,
 })
 export class ProgramsPage implements OnInit {
@@ -51,6 +71,7 @@ export class ProgramsPage implements OnInit {
   readonly department = input<string>();
 
   protected readonly levels = [1, 2, 3, 4, 5, 6, 7];
+  protected readonly semesterChoices = [1, 2];
   protected readonly columns = ['code', 'name', 'department', 'hours', 'gpa'];
   protected readonly search = signal('');
   protected readonly departmentId = signal<number | null>(null);
@@ -70,14 +91,27 @@ export class ProgramsPage implements OnInit {
   /** Graduates ordered by GPA (bylaw art. 12); null until asked for. */
   protected readonly ranking = signal<RankingEntry[] | null>(null);
   protected readonly rankingLoading = signal(false);
+  /** The suggested plan: each level, then its first and second semester, then courses taken any time. */
   protected readonly planByLevel = computed<PlanLevel[]>(() =>
     this.levels
       .map((level) => {
-        const courses = this.plan().filter((c) => c.recommendedLevel === level).sort((a, b) => a.courseCode.localeCompare(b.courseCode));
-        return { level, courses, hours: courses.reduce((sum, c) => sum + c.creditHours, 0) };
+        const inLevel = this.plan().filter((c) => c.recommendedLevel === level);
+        const semesters = [1, 2, null]
+          .map((semester) => {
+            const courses = inLevel.filter((c) => (c.recommendedSemester ?? null) === semester).sort((a, b) => a.courseCode.localeCompare(b.courseCode));
+            return { semester, courses, hours: courses.reduce((sum, c) => sum + c.creditHours, 0) };
+          })
+          .filter((s) => s.courses.length > 0);
+        return { level, semesters, hours: inLevel.reduce((sum, c) => sum + c.creditHours, 0) };
       })
-      .filter((l) => l.courses.length > 0),
+      .filter((l) => l.semesters.length > 0),
   );
+  /** Requirement groups (bylaw part 2: e.g. humanities 12, electives 21) with the plan's hours in each. */
+  protected readonly groups = signal<RequirementGroup[]>([]);
+  protected readonly editingGroup = signal<RequirementGroup | null>(null);
+  protected readonly groupsTotal = computed(() => this.groups().reduce((sum, g) => sum + g.requiredHours, 0));
+  /** The plan course being changed in the plan form (it stays in the course list). */
+  protected readonly planEditing = signal<number | null>(null);
   protected readonly planHours = computed(() => {
     let mandatory = 0;
     let elective = 0;
@@ -89,7 +123,8 @@ export class ProgramsPage implements OnInit {
   });
   protected readonly planCandidates = computed(() => {
     const taken = new Set(this.plan().map((c) => c.courseId));
-    return this.courses().filter((c) => !taken.has(c.id));
+    const editing = this.planEditing();
+    return this.courses().filter((c) => !taken.has(c.id) || c.id === editing);
   });
 
   private readonly fb = inject(FormBuilder).nonNullable;
@@ -106,6 +141,12 @@ export class ProgramsPage implements OnInit {
     courseId: [null as number | null, Validators.required],
     category: ['Mandatory' as CourseCategory],
     recommendedLevel: [1],
+    recommendedSemester: [null as number | null],
+    requirementGroupId: [null as number | null],
+  });
+  protected readonly groupForm = this.fb.group({
+    name: ['', [Validators.required, Validators.minLength(2), Validators.maxLength(100)]],
+    requiredHours: [3, [Validators.required, Validators.min(0), Validators.max(400)]],
   });
 
   constructor() {
@@ -146,9 +187,14 @@ export class ProgramsPage implements OnInit {
       scienceTrackMathCourseId: program?.scienceTrackMathCourseId ?? null,
     });
     this.ranking.set(null);
-    this.planForm.reset({ courseId: null, category: 'Mandatory', recommendedLevel: 1 });
+    this.resetPlanForm();
+    this.resetGroupForm();
     this.plan.set([]);
-    if (program) this.loadPlan(program.id);
+    this.groups.set([]);
+    if (program) {
+      this.loadPlan(program.id);
+      this.loadGroups(program.id);
+    }
     this.panelOpen.set(true);
   }
 
@@ -192,22 +238,93 @@ export class ProgramsPage implements OnInit {
       });
   }
 
+  /** Adds a course to the plan, or saves the one being changed (the API's PUT adds or updates). */
   protected addToPlan(): void {
     const program = this.editing();
-    const { courseId, category, recommendedLevel } = this.planForm.getRawValue();
-    if (!program || !courseId) return;
-    runRequest(this.saving, this.notify, this.api.setStudyPlanCourse(program.id, { courseId, category, recommendedLevel }), () => {
-      this.planForm.reset({ courseId: null, category, recommendedLevel });
+    const value = this.planForm.getRawValue();
+    if (!program || !value.courseId) return;
+    const request = { ...value, courseId: value.courseId };
+    runRequest(this.saving, this.notify, this.api.setStudyPlanCourse(program.id, request), () => {
+      this.resetPlanForm({ category: value.category, recommendedLevel: value.recommendedLevel, recommendedSemester: value.recommendedSemester, requirementGroupId: value.requirementGroupId });
+      this.loadPlan(program.id);
+      this.loadGroups(program.id);
+    });
+  }
+
+  /** Loads a plan course into the form to change its category, level, semester or group. */
+  protected editPlanCourse(course: StudyPlanCourse): void {
+    this.planEditing.set(course.courseId);
+    this.planForm.reset({
+      courseId: course.courseId, category: course.category, recommendedLevel: course.recommendedLevel,
+      recommendedSemester: course.recommendedSemester, requirementGroupId: course.requirementGroupId,
+    });
+  }
+
+  protected resetPlanForm(keep: Partial<PlanPlacement> = {}): void {
+    this.planEditing.set(null);
+    this.planForm.reset({ courseId: null, category: 'Mandatory', recommendedLevel: 1, recommendedSemester: null, requirementGroupId: null, ...keep });
+  }
+
+  /** Switches a course between mandatory and elective, keeping its level, semester and group. */
+  protected updatePlanCourse(course: StudyPlanCourse, change: Partial<Pick<StudyPlanCourse, 'category' | 'recommendedLevel'>>): void {
+    const program = this.editing();
+    if (!program) return;
+    const next = {
+      courseId: course.courseId, category: course.category, recommendedLevel: course.recommendedLevel,
+      recommendedSemester: course.recommendedSemester, requirementGroupId: course.requirementGroupId, ...change,
+    };
+    runRequest(this.saving, this.notify, this.api.setStudyPlanCourse(program.id, next), () => this.loadPlan(program.id));
+  }
+
+  protected editGroup(group: RequirementGroup): void {
+    this.editingGroup.set(group);
+    this.groupForm.reset({ name: group.name, requiredHours: group.requiredHours });
+  }
+
+  protected resetGroupForm(): void {
+    this.editingGroup.set(null);
+    this.groupForm.reset({ name: '', requiredHours: 3 });
+  }
+
+  protected saveGroup(): void {
+    const program = this.editing();
+    if (!program) return;
+    if (this.groupForm.invalid) {
+      this.groupForm.markAllAsTouched();
+      return;
+    }
+    const value = this.groupForm.getRawValue();
+    const existing = this.editingGroup();
+    const request = {
+      name: value.name.trim(), requiredHours: value.requiredHours,
+      sortOrder: existing?.sortOrder ?? Math.max(0, ...this.groups().map((g) => g.sortOrder)) + 1,
+    };
+    const call = existing ? this.api.updateRequirementGroup(program.id, existing.id, request) : this.api.createRequirementGroup(program.id, request);
+    runRequest(this.saving, this.notify, call, () => {
+      this.resetGroupForm();
+      this.loadGroups(program.id);
       this.loadPlan(program.id);
     });
   }
 
-  /** Moves a course to another level or category (the API's PUT adds or updates). */
-  protected updatePlanCourse(course: StudyPlanCourse, change: Partial<Pick<StudyPlanCourse, 'category' | 'recommendedLevel'>>): void {
+  protected removeGroup(group: RequirementGroup): void {
     const program = this.editing();
     if (!program) return;
-    const next = { courseId: course.courseId, category: course.category, recommendedLevel: course.recommendedLevel, ...change };
-    runRequest(this.saving, this.notify, this.api.setStudyPlanCourse(program.id, next), () => this.loadPlan(program.id));
+    confirmAction(this.dialog, {
+      title: this.i18n.t('programs.deleteGroupTitle'),
+      message: this.i18n.t('programs.deleteGroupMessage', { name: group.name }),
+      confirm: this.i18n.t('common.delete'),
+      danger: true,
+    })
+      .pipe(filter((ok) => ok === true), switchMap(() => this.api.deleteRequirementGroup(program.id, group.id)))
+      .subscribe({
+        next: () => {
+          this.resetGroupForm();
+          this.loadGroups(program.id);
+          this.loadPlan(program.id);
+        },
+        error: (e: unknown) => this.notify.error(e),
+      });
   }
 
   protected removeFromPlan(course: StudyPlanCourse): void {
@@ -220,6 +337,10 @@ export class ProgramsPage implements OnInit {
 
   protected loadRanking(programId: number): void {
     runRequest(this.rankingLoading, this.notify, this.api.ranking(programId), (list) => this.ranking.set(list));
+  }
+
+  private loadGroups(programId: number): void {
+    this.api.requirementGroups(programId).subscribe({ next: (g) => this.groups.set(g), error: (e: unknown) => this.notify.error(e) });
   }
 
   private loadPlan(programId: number): void {

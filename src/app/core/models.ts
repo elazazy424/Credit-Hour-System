@@ -100,6 +100,11 @@ export interface Course {
   isPassFail: boolean;
   /** Hours passed needed before registering (e.g. 66 for summer training). */
   minimumEarnedHours: number | null;
+  /** Humanities or social sciences: 2 credit hours instead of 3 (bylaw arts. 24 and 25). */
+  isHumanities: boolean;
+  /** The course this one continues in the next regular semester (Senior Project 2 after 1, art. 22). */
+  continuesCourseId: number | null;
+  continuesCourseCode: string | null;
 }
 
 export interface CourseRequest {
@@ -112,6 +117,8 @@ export interface CourseRequest {
   hasPracticalExam: boolean;
   isPassFail: boolean;
   minimumEarnedHours: number | null;
+  isHumanities: boolean;
+  continuesCourseId: number | null;
 }
 
 export interface Instructor {
@@ -148,6 +155,8 @@ export interface Student {
   /** Program changes so far (at most 2). */
   programChanges: number;
   rating: Rating;
+  /** Failed or was barred from a course at the college they transferred from: no honours (art. 12). */
+  failedAtPreviousInstitution: boolean;
 }
 
 export interface StudentDetails {
@@ -170,6 +179,7 @@ export interface StudentRequest {
   status: StudentStatus;
   secondaryTrack: SecondaryTrack;
   isAuditor: boolean;
+  failedAtPreviousInstitution: boolean;
 }
 
 export interface Semester {
@@ -295,12 +305,34 @@ export interface StudyPlanCourse {
   creditHours: number;
   category: CourseCategory;
   recommendedLevel: number;
+  /** 1 (Fall) or 2 (Spring) of the level in the suggested plan; null for electives taken any time. */
+  recommendedSemester: number | null;
+  requirementGroupId: number | null;
+  requirementGroupName: string | null;
 }
 
 export interface StudyPlanCourseRequest {
   courseId: number;
   category: CourseCategory;
   recommendedLevel: number;
+  recommendedSemester: number | null;
+  requirementGroupId: number | null;
+}
+
+/** A part of a program's hours, e.g. humanities 12; plannedHours adds up the plan's courses in it. */
+export interface RequirementGroup {
+  id: number;
+  programId: number;
+  name: string;
+  requiredHours: number;
+  sortOrder: number;
+  plannedHours: number;
+}
+
+export interface RequirementGroupRequest {
+  name: string;
+  requiredHours: number;
+  sortOrder: number;
 }
 
 export interface InstructorRequest {
@@ -506,6 +538,8 @@ export interface TransferCredit {
   reason: string;
   approvedAt: string;
   approvedBy: string | null;
+  /** Passed under the semester system: converted with table 2 of art. 2 (50% passes). */
+  fromSemesterSystem: boolean;
 }
 
 export interface TransferCreditRequest {
@@ -514,6 +548,7 @@ export interface TransferCreditRequest {
   originalCourse: string;
   mark: number;
   reason: string;
+  fromSemesterSystem: boolean;
 }
 
 export interface RankingEntry {

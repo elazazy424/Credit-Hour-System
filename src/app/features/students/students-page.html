@@ -188,6 +188,8 @@
           </mat-form-field>
           <mat-slide-toggle formControlName="isAuditor" class="toggle">{{ 'students.auditor' | t }}</mat-slide-toggle>
         </div>
+        <mat-slide-toggle formControlName="failedAtPreviousInstitution">{{ 'students.failedBefore' | t }}</mat-slide-toggle>
+        <p class="hint">{{ 'students.failedBeforeHint' | t }}</p>
         @if (editing(); as d) {
           <p class="hint">{{ 'students.programChanges' | t: { count: d.summary.programChanges } }}</p>
         }

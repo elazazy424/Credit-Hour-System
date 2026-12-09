@@ -7,7 +7,7 @@ import {
   ProgramRequest, RegisterRequest, RequisiteType, Room, RoomRequest, Section, SectionRequest, Semester, SemesterRequest, Student,
   StudentDetails, StudentRequest, StudyPlanCourse, StudyPlanCourseRequest, UserInfo, LateWithdrawalRequest, PrerequisiteWaiver,
   PrerequisiteWaiverRequest, SemesterDecisionRequest, SemesterWithdrawalRequest, Suspension, MissedFinalRequest, MakeupFinalRequest,
-  NonRegistrationWarning, MinimumLoadException, UnderMinimumLoad, TransferCredit, TransferCreditRequest, RankingEntry, SectionSettings,
+  NonRegistrationWarning, MinimumLoadException, UnderMinimumLoad, TransferCredit, TransferCreditRequest, RankingEntry, RequirementGroup, RequirementGroupRequest, SectionSettings,
 } from './models';
 
 export const API = '/api/v1';
@@ -101,6 +101,22 @@ export class ApiService {
 
   removeStudyPlanCourse(programId: number, courseId: number): Observable<void> {
     return this.http.delete<void>(`${API}/programs/${programId}/study-plan/${courseId}`);
+  }
+
+  requirementGroups(programId: number): Observable<RequirementGroup[]> {
+    return this.http.get<RequirementGroup[]>(`${API}/programs/${programId}/requirement-groups`);
+  }
+
+  createRequirementGroup(programId: number, request: RequirementGroupRequest): Observable<RequirementGroup> {
+    return this.http.post<RequirementGroup>(`${API}/programs/${programId}/requirement-groups`, request);
+  }
+
+  updateRequirementGroup(programId: number, groupId: number, request: RequirementGroupRequest): Observable<RequirementGroup> {
+    return this.http.put<RequirementGroup>(`${API}/programs/${programId}/requirement-groups/${groupId}`, request);
+  }
+
+  deleteRequirementGroup(programId: number, groupId: number): Observable<void> {
+    return this.http.delete<void>(`${API}/programs/${programId}/requirement-groups/${groupId}`);
   }
 
   // Courses

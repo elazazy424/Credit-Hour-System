@@ -129,6 +129,18 @@
           <mat-hint>{{ 'courses.minimumEarnedHoursHint' | t }}</mat-hint>
           @if (form.controls.minimumEarnedHours.invalid) { <mat-error>{{ 'courses.hoursRange' | t }}</mat-error> }
         </mat-form-field>
+        <mat-slide-toggle formControlName="isHumanities">{{ 'courses.humanities' | t }}</mat-slide-toggle>
+        <p class="hint">{{ 'courses.humanitiesHint' | t }}</p>
+        <mat-form-field>
+          <mat-label>{{ 'courses.continues' | t }}</mat-label>
+          <mat-select formControlName="continuesCourseId">
+            <mat-option [value]="null">{{ 'common.none' | t }}</mat-option>
+            @for (c of continuesCandidates(); track c.id) {
+              <mat-option [value]="c.id"><span class="ltr">{{ c.code }}</span> — {{ c.title }}</mat-option>
+            }
+          </mat-select>
+          <mat-hint>{{ 'courses.continuesHint' | t }}</mat-hint>
+        </mat-form-field>
 
         <div class="drawer-actions">
           @if (editing()) {

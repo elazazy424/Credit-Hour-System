@@ -127,7 +127,8 @@ export function semestersWithCourses(enrollments: Enrollment[], semesters: Semes
         <div class="item">
           <div>
             <strong><span class="ltr">{{ t.courseCode }}</span> · <span class="ltr">{{ t.letter }}</span> ({{ t.mark }})</strong>
-            <span class="hint">{{ 'decisions.transferLine' | t: { course: t.originalCourse, institution: t.institution } }}</span>
+            <span class="hint">{{ 'decisions.transferLine' | t: { course: t.originalCourse, institution: t.institution } }}
+              @if (t.fromSemesterSystem) { · {{ 'decisions.semesterSystem' | t }} }</span>
           </div>
           <button mat-icon-button (click)="removeTransfer(t)" [disabled]="busy()" [matTooltip]="'decisions.removeTransfer' | t"
                   [attr.aria-label]="'decisions.removeTransfer' | t"><mat-icon>close</mat-icon></button>
@@ -424,6 +425,7 @@ export class StudentDecisions {
             this.notify,
             this.api.addTransferCredit(this.student().id, {
               courseId: d.courseId!, institution: d.institution, originalCourse: d.originalCourse, mark: d.mark!, reason: d.reason,
+              fromSemesterSystem: d.fromSemesterSystem,
             }),
             (t) => {
               this.notify.success(this.i18n.t('decisions.transferAdded', { course: t.courseCode }));
