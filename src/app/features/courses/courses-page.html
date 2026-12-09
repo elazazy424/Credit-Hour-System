@@ -47,7 +47,11 @@
         </ng-container>
         <ng-container matColumnDef="creditHours">
           <th mat-header-cell *matHeaderCellDef>{{ 'courses.hours' | t }}</th>
-          <td mat-cell *matCellDef="let c">{{ c.creditHours }}</td>
+          <td mat-cell *matCellDef="let c">{{ c.creditHours }}
+            @if (c.lectureHours || c.exerciseHours || c.practicalHours) {
+              <div class="hint ltr" [matTooltip]="'courses.weeklyHint' | t">{{ c.lectureHours }}+{{ c.exerciseHours }}+{{ c.practicalHours }}</div>
+            }
+          </td>
         </ng-container>
         <ng-container matColumnDef="department">
           <th mat-header-cell *matHeaderCellDef>{{ 'courses.department' | t }}</th>
@@ -107,8 +111,23 @@
         </mat-form-field>
         <mat-form-field>
           <mat-label>{{ 'courses.description' | t }}</mat-label>
-          <textarea matInput formControlName="description" rows="3"></textarea>
+          <textarea matInput formControlName="description" rows="5" maxlength="2000"></textarea>
         </mat-form-field>
+        <p class="hint">{{ 'courses.weekly' | t }}</p>
+        <div class="row">
+          <mat-form-field>
+            <mat-label>{{ 'courses.lectureHours' | t }}</mat-label>
+            <input matInput type="number" formControlName="lectureHours" min="0" max="10" />
+          </mat-form-field>
+          <mat-form-field>
+            <mat-label>{{ 'courses.exerciseHours' | t }}</mat-label>
+            <input matInput type="number" formControlName="exerciseHours" min="0" max="10" />
+          </mat-form-field>
+          <mat-form-field>
+            <mat-label>{{ 'courses.practicalHours' | t }}</mat-label>
+            <input matInput type="number" formControlName="practicalHours" min="0" max="10" />
+          </mat-form-field>
+        </div>
         <mat-form-field>
           <mat-label>{{ 'courses.department' | t }}</mat-label>
           <mat-select formControlName="departmentId">

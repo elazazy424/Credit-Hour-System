@@ -105,6 +105,10 @@ export interface Course {
   /** The course this one continues in the next regular semester (Senior Project 2 after 1, art. 22). */
   continuesCourseId: number | null;
   continuesCourseCode: string | null;
+  /** Weekly teaching hours (bylaw part 2): lectures, exercises (tutorials) and practical (lab). */
+  lectureHours: number;
+  exerciseHours: number;
+  practicalHours: number;
 }
 
 export interface CourseRequest {
@@ -119,6 +123,9 @@ export interface CourseRequest {
   minimumEarnedHours: number | null;
   isHumanities: boolean;
   continuesCourseId: number | null;
+  lectureHours: number;
+  exerciseHours: number;
+  practicalHours: number;
 }
 
 export interface Instructor {
