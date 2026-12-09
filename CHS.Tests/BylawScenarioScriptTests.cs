@@ -1063,6 +1063,9 @@ namespace CHS.Tests
                 modelBuilder.Entity<Course>().Property(c => c.IsPassFail).HasDefaultValueSql("0");
                 modelBuilder.Entity<Course>().Property(c => c.HasPracticalExam).HasDefaultValueSql("0");
                 modelBuilder.Entity<Course>().Property(c => c.IsHumanities).HasDefaultValueSql("0");
+                modelBuilder.Entity<Course>().Property(c => c.LectureHours).HasDefaultValueSql("0");
+                modelBuilder.Entity<Course>().Property(c => c.ExerciseHours).HasDefaultValueSql("0");
+                modelBuilder.Entity<Course>().Property(c => c.PracticalHours).HasDefaultValueSql("0");
                 modelBuilder.Entity<Student>().Property(s => s.FailedAtPreviousInstitution).HasDefaultValueSql("0");
                 modelBuilder.Entity<Student>().Property(s => s.Level).HasDefaultValueSql("1");
                 modelBuilder.Entity<TransferCredit>().Property(t => t.FromSemesterSystem).HasDefaultValueSql("0");

@@ -35,16 +35,54 @@ namespace CHS.BLL.Programs
         /// training, taken any time). Group null: outside the 135 hours (the summer training).
         /// </summary>
         public sealed record CourseDefinition(string Code, string Title, int Hours, string? Group, bool Elective, int Level, int? Semester,
-            string[] Prerequisites, bool Practical = true, bool PassFail = false, int? MinimumEarnedHours = null, string? Continues = null)
+            string[] Prerequisites, bool PassFail = false, int? MinimumEarnedHours = null, string? Continues = null)
         {
             public bool IsHumanities => Group == Humanities;
+
+            /// <summary>Weekly lecture, exercise and practical hours, from the course tables of the bylaw (part 2).</summary>
+            public (int Lecture, int Exercise, int Practical) Weekly => WeeklyHours(Code);
+
+            /// <summary>A course with lab hours has a practical exam (10 of the 40 coursework marks, art. 27).</summary>
+            public bool Practical => Weekly.Practical > 0;
+
+            /// <summary>The course content from the bylaw (part 2); null where the bylaw has none.</summary>
+            public string? Description => Descriptions.Value.GetValueOrDefault(Code);
         }
 
-        private static CourseDefinition H(string code, string title, int level, int semester) =>
-            new(code, title, 2, Humanities, false, level, semester, Array.Empty<string>(), Practical: false);
+        /// <summary>
+        /// The weekly teaching hours in the bylaw's course tables. Humanities: 2 lecture hours (art. 25). Basic sciences:
+        /// 2 lecture + 2 exercise, except Statistics and Probabilities (1) with 2 lab hours. Computing courses: 2 lecture +
+        /// 2 lab, except three electives the table gives lectures only (CS 332, CS 340, CS 463: fewer than art. 24's
+        /// 2 + 2, kept as the table has them). The project: 1 lecture + 2 exercise + 2 lab. The tables leave
+        /// IT 230, CYS 411 and CYS 421 blank; they get the 2 + 2 lab of the other applied courses (art. 24).
+        /// </summary>
+        public static (int Lecture, int Exercise, int Practical) WeeklyHours(string code) => code switch
+        {
+            _ when code.StartsWith("H ") => (2, 0, 0),
+            "BS 121" => (2, 0, 2),
+            _ when code.StartsWith("BS ") => (2, 2, 0),
+            "CS 332" or "CS 340" or "CS 463" => (2, 0, 0),
+            "CYS 498" or "CYS 499" => (1, 2, 2),
+            "CYS 390" => (0, 0, 0),   // summer training: 30 hours a week for 6 weeks (art. 21), not a weekly timetable
+            _ => (2, 0, 2),
+        };
 
-        private static CourseDefinition Bs(string code, string title, int level, int semester, bool practical = false, params string[] pre) =>
-            new(code, title, 3, BasicSciences, false, level, semester, pre, practical);
+        /// <summary>
+        /// The course content of part 2 of the bylaw, by course code. IT 322 has none: the bylaw repeats the Digital
+        /// Image Processing (CS 443) text under it.
+        /// </summary>
+        private static readonly Lazy<Dictionary<string, string>> Descriptions = new(() =>
+        {
+            using var stream = typeof(CysProgram).Assembly.GetManifestResourceStream("CysCourseDescriptions.json")
+                ?? throw new InvalidOperationException("The CYS course descriptions resource is missing.");
+            return System.Text.Json.JsonSerializer.Deserialize<Dictionary<string, string>>(stream)!;
+        });
+
+        private static CourseDefinition H(string code, string title, int level, int semester) =>
+            new(code, title, 2, Humanities, false, level, semester, Array.Empty<string>());
+
+        private static CourseDefinition Bs(string code, string title, int level, int semester, params string[] pre) =>
+            new(code, title, 3, BasicSciences, false, level, semester, pre);
 
         private static CourseDefinition Core(string code, string title, int level, int semester, params string[] pre) =>
             new(code, title, 3, BasicComputing, false, level, semester, pre);
@@ -73,9 +111,9 @@ namespace CHS.BLL.Programs
             Bs("BS 103", "Discrete Mathematics", 1, 1),
             Bs("BS 131", "Electronics", 1, 1),
             Bs("BS 102", "Linear Algebra", 1, 2),
-            Bs("BS 121", "Statistics and Probabilities (1)", 1, 2, practical: true),
-            Bs("BS 210", "Statistics and Probabilities (2)", 2, 1, false, "BS 121"),
-            Bs("BS 201", "Number Theory", 2, 2, true, "BS 101"),
+            Bs("BS 121", "Statistics and Probabilities (1)", 1, 2),
+            Bs("BS 210", "Statistics and Probabilities (2)", 2, 1, "BS 121"),
+            Bs("BS 201", "Number Theory", 2, 2, "BS 101"),
 
             // Basic computing sciences (36 hours).
             Core("CS 101", "Introduction to Computer Science", 1, 1),
@@ -137,7 +175,7 @@ namespace CHS.BLL.Programs
 
             // Summer training (art. 21): 4 hours, pass/fail, after 66 hours; required but outside the 135 hours and the GPA.
             // The bylaw gives it no code; CYS 390 is this system's choice.
-            new("CYS 390", "Summer Training", 4, null, false, 3, null, Array.Empty<string>(), Practical: false, PassFail: true, MinimumEarnedHours: 66),
+            new("CYS 390", "Summer Training", 4, null, false, 3, null, Array.Empty<string>(), PassFail: true, MinimumEarnedHours: 66),
         };
 
         /// <summary>
@@ -171,7 +209,8 @@ namespace CHS.BLL.Programs
             {
                 var course = await catalog.CreateCourseAsync(new CourseRequest
                 {
-                    Code = c.Code, Title = c.Title, CreditHours = c.Hours, DepartmentId = departmentId,
+                    Code = c.Code, Title = c.Title, Description = c.Description, CreditHours = c.Hours, DepartmentId = departmentId,
+                    LectureHours = c.Weekly.Lecture, ExerciseHours = c.Weekly.Exercise, PracticalHours = c.Weekly.Practical,
                     HasPracticalExam = c.Practical, IsPassFail = c.PassFail, IsHumanities = c.IsHumanities,
                     MinimumEarnedHours = c.MinimumEarnedHours,
                     ContinuesCourseId = c.Continues == null ? null : courseIds[c.Continues]

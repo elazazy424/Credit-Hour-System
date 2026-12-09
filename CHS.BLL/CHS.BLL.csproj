@@ -13,6 +13,10 @@
   </ItemGroup>
 
   <ItemGroup>
+    <EmbeddedResource Include="Programs\CysCourseDescriptions.json" LogicalName="CysCourseDescriptions.json" />
+  </ItemGroup>
+
+  <ItemGroup>
     <InternalsVisibleTo Include="CHS.Tests" />
   </ItemGroup>
 

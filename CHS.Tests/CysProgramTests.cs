@@ -53,6 +53,28 @@ namespace CHS.Tests
                 mandatory.GroupBy(p => (p.RecommendedLevel, p.RecommendedSemester)).OrderBy(g => g.Key).Select(g => g.Sum(p => p.CreditHours)));
             Assert.Equal(23, plan.Count(p => p.Category == CourseCategory.Elective)); // 21 hours = 7 of them
 
+            // Part 2 course tables: every course but the training has 2 lecture hours a week (1 for the project), the
+            // content of the bylaw (all but IT 322), and a practical exam exactly when it has lab hours.
+            var loaded = (await catalog.GetCoursesAsync(new CourseQuery(), new CHS.BLL.Common.PageRequest { Page = 1, PageSize = 100 })).Items
+                .Where(c => courses.ContainsKey(c.Code)).ToDictionary(c => c.Code);
+            Assert.Equal(CysProgram.Courses.Count, loaded.Count);
+            Assert.All(loaded.Values.Where(c => c.Code != "CYS 390"), c =>
+            {
+                Assert.Equal(c.Code is "CYS 498" or "CYS 499" ? 1 : 2, c.LectureHours);
+                // Art. 24: two hours of exercises or lab count as one credit hour. The bylaw's own table gives three
+                // electives lectures only, so they are left as it has them.
+                if (c.Code is not ("CS 332" or "CS 340" or "CS 463"))
+                    Assert.Equal(c.CreditHours, c.LectureHours + (c.ExerciseHours + c.PracticalHours) / 2);
+                Assert.Equal(c.PracticalHours > 0, c.HasPracticalExam);
+            });
+            Assert.Equal((2, 0, 0), (loaded["H 101"].LectureHours, loaded["H 101"].ExerciseHours, loaded["H 101"].PracticalHours));
+            Assert.Equal((2, 2, 0), (loaded["BS 101"].LectureHours, loaded["BS 101"].ExerciseHours, loaded["BS 101"].PracticalHours));
+            Assert.Equal((2, 0, 2), (loaded["CYS 312"].LectureHours, loaded["CYS 312"].ExerciseHours, loaded["CYS 312"].PracticalHours));
+            Assert.False(loaded["CS 340"].HasPracticalExam);
+            Assert.All(loaded.Values.Where(c => c.Code is not ("IT 322" or "CYS 390")), c => Assert.False(string.IsNullOrWhiteSpace(c.Description), c.Code));
+            Assert.Null(loaded["IT 322"].Description);
+            Assert.StartsWith("This course aims at implementing the system designed in CYS 498", loaded["CYS 499"].Description);
+
             // Art. 15: a prerequisite of a higher level, or one that isn't mandatory in the program, is refused.
             var higher = await catalog.AddRequisiteAsync(courses["CS 101"], new RequisiteRequest { RequiredCourseId = courses["CYS 312"] });
             Assert.False(higher.Succeeded);

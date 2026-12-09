@@ -69,7 +69,8 @@ namespace CHS.BLL.Dtos
     public sealed record CourseDto(int Id, string Code, string Title, string? Description, int CreditHours, bool IsActive,
         bool HasPracticalExam, int DepartmentId, string DepartmentName, IReadOnlyList<RequisiteDto> Requisites,
         bool IsPassFail = false, int? MinimumEarnedHours = null, bool IsHumanities = false,
-        int? ContinuesCourseId = null, string? ContinuesCourseCode = null);
+        int? ContinuesCourseId = null, string? ContinuesCourseCode = null,
+        int LectureHours = 0, int ExerciseHours = 0, int PracticalHours = 0);
 
     public sealed class CourseRequest
     {
@@ -94,6 +95,11 @@ namespace CHS.BLL.Dtos
 
         /// <summary>The course this one continues in the next regular semester, e.g. Senior Project 1 for Senior Project 2 (art. 22).</summary>
         [Range(1, int.MaxValue)] public int? ContinuesCourseId { get; set; }
+
+        /// <summary>Weekly teaching hours: lectures, exercises (tutorials) and practical (lab).</summary>
+        [Range(0, 10)] public int LectureHours { get; set; }
+        [Range(0, 10)] public int ExerciseHours { get; set; }
+        [Range(0, 10)] public int PracticalHours { get; set; }
     }
 
     public sealed class RequisiteRequest

@@ -15,6 +15,15 @@ namespace CHS.DAL.Entities
         /// </summary>
         public bool HasPracticalExam { get; set; }
 
+        /// <summary>Weekly teaching hours: lectures (bylaw arts. 24 and 25: 2 for every course).</summary>
+        public int LectureHours { get; set; }
+
+        /// <summary>Weekly exercise (tutorial) hours; 2 of exercises or practical count as 1 credit hour (art. 24).</summary>
+        public int ExerciseHours { get; set; }
+
+        /// <summary>Weekly practical (lab) hours.</summary>
+        public int PracticalHours { get; set; }
+
         /// <summary>
         /// Graded pass/fail (P or NP), like the summer training (bylaw art. 21): it is a graduation requirement but earns
         /// no hours and doesn't count in the GPA.

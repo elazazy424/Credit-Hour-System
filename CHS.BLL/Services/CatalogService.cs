@@ -371,7 +371,8 @@ namespace CHS.BLL.Services
                 c.HasPracticalExam, c.DepartmentId, c.Department!.Name,
                 c.Requisites.Select(r => new RequisiteDto(r.RequiredCourseId, r.RequiredCourse!.Code, r.RequiredCourse.Title, r.Type)).ToList(),
                 c.IsPassFail, c.MinimumEarnedHours, c.IsHumanities, c.ContinuesCourseId,
-                c.ContinuesCourse != null ? c.ContinuesCourse.Code : null));
+                c.ContinuesCourse != null ? c.ContinuesCourse.Code : null,
+                c.LectureHours, c.ExerciseHours, c.PracticalHours));
 
         public Task<PagedResult<CourseDto>> GetCoursesAsync(CourseQuery query, PageRequest page, CancellationToken ct = default)
         {
@@ -466,6 +467,9 @@ namespace CHS.BLL.Services
             course.MinimumEarnedHours = request.MinimumEarnedHours;
             course.IsHumanities = request.IsHumanities;
             course.ContinuesCourseId = request.ContinuesCourseId;
+            course.LectureHours = request.LectureHours;
+            course.ExerciseHours = request.ExerciseHours;
+            course.PracticalHours = request.PracticalHours;
             return null;
         }
 

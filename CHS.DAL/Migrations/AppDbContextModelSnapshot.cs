@@ -161,6 +161,9 @@ namespace CHS.DAL.Migrations
                         .HasMaxLength(2000)
                         .HasColumnType("nvarchar(2000)");
 
+                    b.Property<int>("ExerciseHours")
+                        .HasColumnType("int");
+
                     b.Property<bool>("HasPracticalExam")
                         .HasColumnType("bit");
 
@@ -173,7 +176,13 @@ namespace CHS.DAL.Migrations
                     b.Property<bool>("IsPassFail")
                         .HasColumnType("bit");
 
+                    b.Property<int>("LectureHours")
+                        .HasColumnType("int");
+
                     b.Property<int?>("MinimumEarnedHours")
+                        .HasColumnType("int");
+
+                    b.Property<int>("PracticalHours")
                         .HasColumnType("int");
 
                     b.Property<string>("Title")
