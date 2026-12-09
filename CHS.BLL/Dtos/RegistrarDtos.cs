@@ -45,6 +45,9 @@ namespace CHS.BLL.Dtos
         [Required, StringLength(200, MinimumLength = 2)] public string OriginalCourse { get; set; } = string.Empty;
         [Range(0, 100)] public decimal Mark { get; set; }
         [Required, StringLength(500, MinimumLength = 3)] public string Reason { get; set; } = string.Empty;
+
+        /// <summary>Passed under the semester (annual) system: the mark converts with table 2 of art. 2 (50% passes).</summary>
+        public bool FromSemesterSystem { get; set; }
     }
 
     public sealed class CancelSectionRequest

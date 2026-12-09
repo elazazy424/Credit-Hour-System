@@ -6,7 +6,8 @@ namespace CHS.BLL.Dtos
     public sealed record StudentDto(int Id, string StudentNumber, string FullName, string Email, string? Phone,
         int ProgramId, string ProgramName, int? AdvisorId, string? AdvisorName, int AdmissionYear, StudentStatus Status,
         decimal CumulativeGpa, int EarnedCreditHours, AcademicStanding Standing, int Level, int WarningCount,
-        SecondaryTrack SecondaryTrack = SecondaryTrack.Mathematics, bool IsAuditor = false, int ProgramChanges = 0, string Rating = "");
+        SecondaryTrack SecondaryTrack = SecondaryTrack.Mathematics, bool IsAuditor = false, int ProgramChanges = 0, string Rating = "",
+        bool FailedAtPreviousInstitution = false);
 
     /// <summary>Full record including sensitive fields; only for the student and staff.</summary>
     public sealed record StudentDetailsDto(StudentDto Summary, string? NationalId, DateOnly? DateOfBirth, bool HasActiveHolds);
@@ -29,6 +30,9 @@ namespace CHS.BLL.Dtos
 
         /// <summary>An auditing student takes courses without working toward the degree (bylaw art. 1).</summary>
         public bool IsAuditor { get; set; }
+
+        /// <summary>Failed or was barred from a course at the college the student transferred from: no honours (bylaw art. 12).</summary>
+        public bool FailedAtPreviousInstitution { get; set; }
     }
 
     public sealed class StudentQuery

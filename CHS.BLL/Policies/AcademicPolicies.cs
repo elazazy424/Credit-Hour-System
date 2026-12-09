@@ -42,6 +42,38 @@ namespace CHS.BLL.Policies
             return (LetterGrade.F, 0m);
         }
 
+        // Bylaw art. 2, table 2: a course passed under the semester (annual) system converts with this scale; 50% passes.
+        private static readonly (decimal MinTotal, LetterGrade Letter)[] SemesterSystemScale =
+        {
+            (95m, LetterGrade.APlus),
+            (90m, LetterGrade.A),
+            (85m, LetterGrade.AMinus),
+            (80m, LetterGrade.BPlus),
+            (75m, LetterGrade.B),
+            (71m, LetterGrade.BMinus),
+            (68m, LetterGrade.CPlus),
+            (65m, LetterGrade.C),
+            (60m, LetterGrade.CMinus),
+            (55m, LetterGrade.DPlus),
+            (50m, LetterGrade.D),
+        };
+
+        /// <summary>
+        /// Letter for a transferred course: the credit-hours scale (art. 12), or table 2 of art. 2 when it was passed under
+        /// the semester system. Transferred courses count toward the hours but not the GPA.
+        /// </summary>
+        public static LetterGrade TransferLetter(decimal mark, bool fromSemesterSystem)
+        {
+            if (!fromSemesterSystem)
+                return Calculate(mark).Letter;
+            foreach (var (minTotal, letter) in SemesterSystemScale)
+            {
+                if (mark >= minTotal)
+                    return letter;
+            }
+            return LetterGrade.F;
+        }
+
         /// <summary>Pass/fail course (art. 21): P from 60%, otherwise NP; a student barred from the final gets NP.</summary>
         public static LetterGrade PassFail(decimal total, bool examBarred = false) =>
             !examBarred && total >= PassMark ? LetterGrade.P : LetterGrade.NP;
@@ -138,6 +170,12 @@ namespace CHS.BLL.Policies
     /// <summary>Bylaw art. 28: a student's level comes from the hours passed.</summary>
     public static class LevelPolicy
     {
+        /// <summary>
+        /// The academic year a day belongs to, named by the year its Fall semester starts: the year starts on 1 August
+        /// (Spring and Summer 2027 belong to 2026). Levels are set at its start (art. 28).
+        /// </summary>
+        public static int AcademicYearOf(DateOnly day) => day.Month >= 8 ? day.Year : day.Year - 1;
+
         public static int For(int earnedHours) => earnedHours switch
         {
             >= 102 => 4,
@@ -275,6 +313,67 @@ namespace CHS.BLL.Policies
 
         /// <summary>Most changes of program while at the institute (art. 3).</summary>
         public const int MaximumProgramChanges = 2;
+    }
+
+    /// <summary>Bylaw arts. 15, 24 and 25: what a course and its prerequisites must look like.</summary>
+    public static class CoursePolicy
+    {
+        /// <summary>Humanities and social sciences courses have 2 credit hours (art. 25).</summary>
+        public const int HumanitiesHours = 2;
+
+        /// <summary>Every other course has 3 credit hours: 2 hours of lectures and 2 of labs or exercises (art. 24).</summary>
+        public const int StandardHours = 3;
+
+        /// <summary>
+        /// The problem with a course's credit hours, or null. Pass/fail courses (the summer training, 4 hours) are outside
+        /// these rules.
+        /// </summary>
+        public static string? HoursProblem(int hours, bool isHumanities, bool isPassFail) =>
+            isPassFail ? null
+            : isHumanities && hours != HumanitiesHours ? $"A humanities course has {HumanitiesHours} credit hours (bylaw art. 25)."
+            : !isHumanities && hours != StandardHours ? $"A course has {StandardHours} credit hours, or {HumanitiesHours} for humanities (bylaw arts. 24 and 25)."
+            : null;
+
+        /// <summary>
+        /// Art. 15: a prerequisite's code is lower than the course's. The bylaw's own tables pair courses of the same level
+        /// across departments (CS 121 needs BS 131, IT 310 needs CYS 312), so this compares levels: the prerequisite's level
+        /// (the hundreds digit) must not be above the course's.
+        /// </summary>
+        public static bool PrerequisiteLevelAllowed(string courseCode, string requiredCode) =>
+            LevelPolicy.OfCourse(requiredCode, null) <= LevelPolicy.OfCourse(courseCode, null);
+    }
+
+    /// <summary>Bylaw arts. 8, 9 and 14: the semester calendar.</summary>
+    public static class CalendarPolicy
+    {
+        /// <summary>A regular (Fall or Spring) semester has 15 weeks of study.</summary>
+        public const int RegularWeeks = 15;
+
+        /// <summary>The optional summer semester has 8 weeks.</summary>
+        public const int SummerWeeks = 8;
+
+        /// <summary>Courses can be added and dropped in the first 2 weeks of study (art. 9).</summary>
+        public const int AddDropWeeks = 2;
+
+        /// <summary>Withdrawal (W) is allowed from the end of week 2 until the end of week 7 (art. 14).</summary>
+        public const int WithdrawLastWeek = 7;
+
+        /// <summary>The last day of a week of study, counted from the semester's first day (week 1 ends on day 7).</summary>
+        public static DateOnly EndOfWeek(DateOnly start, int week) => start.AddDays(week * 7 - 1);
+
+        /// <summary>Every rule of the calendar a semester's dates break.</summary>
+        public static IEnumerable<string> Problems(Term term, DateOnly start, DateOnly end, DateOnly addDropDeadline, DateOnly withdrawDeadline)
+        {
+            var weeks = term == Term.Summer ? SummerWeeks : RegularWeeks;
+            if (end < EndOfWeek(start, weeks))
+                yield return $"A {(term == Term.Summer ? "summer" : "regular")} semester has {weeks} weeks of study, so it can't end before {EndOfWeek(start, weeks):yyyy-MM-dd} (bylaw art. 8).";
+            if (term == Term.Summer)
+                yield break;
+            if (addDropDeadline > EndOfWeek(start, AddDropWeeks))
+                yield return $"Courses can be added and dropped only in the first {AddDropWeeks} weeks, so the add/drop deadline can't be after {EndOfWeek(start, AddDropWeeks):yyyy-MM-dd} (bylaw art. 9).";
+            if (withdrawDeadline > EndOfWeek(start, WithdrawLastWeek))
+                yield return $"Withdrawal closes at the end of week {WithdrawLastWeek}, so the withdrawal deadline can't be after {EndOfWeek(start, WithdrawLastWeek):yyyy-MM-dd} (bylaw art. 14).";
+        }
     }
 
     /// <summary>Bylaw art. 7 and 26: hybrid teaching and exam length.</summary>

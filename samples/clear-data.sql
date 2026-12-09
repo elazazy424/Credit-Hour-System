@@ -46,6 +46,7 @@ DELETE FROM dbo.AspNetUsers;
 -- People and catalog
 DELETE FROM dbo.Students;
 DELETE FROM dbo.StudyPlanCourses;
+DELETE FROM dbo.RequirementGroups;
 DELETE FROM dbo.CourseRequisites;
 DELETE FROM dbo.Programs;
 DELETE FROM dbo.Courses;

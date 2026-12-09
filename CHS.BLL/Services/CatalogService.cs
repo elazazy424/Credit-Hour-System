@@ -1,3 +1,4 @@
+using CHS.BLL.Policies;
 using CHS.BLL.Common;
 using CHS.BLL.Dtos;
 using CHS.DAL;
@@ -28,6 +29,10 @@ namespace CHS.BLL.Services
         Task<Result<IReadOnlyList<StudyPlanCourseDto>>> GetStudyPlanAsync(int programId, CancellationToken ct = default);
         Task<Result> SetStudyPlanCourseAsync(int programId, StudyPlanCourseRequest request, CancellationToken ct = default);
         Task<Result> RemoveStudyPlanCourseAsync(int programId, int courseId, CancellationToken ct = default);
+        Task<Result<IReadOnlyList<RequirementGroupDto>>> GetRequirementGroupsAsync(int programId, CancellationToken ct = default);
+        Task<Result<RequirementGroupDto>> CreateRequirementGroupAsync(int programId, RequirementGroupRequest request, CancellationToken ct = default);
+        Task<Result<RequirementGroupDto>> UpdateRequirementGroupAsync(int programId, int groupId, RequirementGroupRequest request, CancellationToken ct = default);
+        Task<Result> DeleteRequirementGroupAsync(int programId, int groupId, CancellationToken ct = default);
 
         Task<PagedResult<CourseDto>> GetCoursesAsync(CourseQuery query, PageRequest page, CancellationToken ct = default);
         Task<Result<CourseDto>> GetCourseAsync(int id, CancellationToken ct = default);
@@ -251,8 +256,9 @@ namespace CHS.BLL.Services
 
             var plan = await db.StudyPlanCourses.AsNoTracking()
                 .Where(s => s.ProgramId == programId)
-                .OrderBy(s => s.RecommendedLevel).ThenBy(s => s.Course!.Code)
-                .Select(s => new StudyPlanCourseDto(s.CourseId, s.Course!.Code, s.Course.Title, s.Course.CreditHours, s.Category, s.RecommendedLevel))
+                .OrderBy(s => s.RecommendedLevel).ThenBy(s => s.RecommendedSemester ?? 3).ThenBy(s => s.Course!.Code)
+                .Select(s => new StudyPlanCourseDto(s.CourseId, s.Course!.Code, s.Course.Title, s.Course.CreditHours, s.Category, s.RecommendedLevel,
+                    s.RecommendedSemester, s.RequirementGroupId, s.RequirementGroup != null ? s.RequirementGroup.Name : null))
                 .ToListAsync(ct);
             return Result<IReadOnlyList<StudyPlanCourseDto>>.Ok(plan);
         }
@@ -263,6 +269,19 @@ namespace CHS.BLL.Services
                 return Result.NotFound("Program not found.");
             if (!await db.Courses.AnyAsync(c => c.Id == request.CourseId, ct))
                 return Result.NotFound("Course not found.");
+            if (request.RequirementGroupId is int groupId && !await db.RequirementGroups.AnyAsync(g => g.Id == groupId && g.ProgramId == programId, ct))
+                return Result.NotFound("Requirement group not found in this program.");
+
+            // Art. 15: a prerequisite of another course in the plan must be mandatory.
+            if (request.Category == CourseCategory.Elective)
+            {
+                var needs = await db.CourseRequisites.AsNoTracking()
+                    .Where(r => r.RequiredCourseId == request.CourseId && r.Type == RequisiteType.Prerequisite &&
+                                db.StudyPlanCourses.Any(p => p.ProgramId == programId && p.CourseId == r.CourseId))
+                    .Select(r => r.Course!.Code).ToListAsync(ct);
+                if (needs.Count > 0)
+                    return Result.Invalid($"The course is a prerequisite of {string.Join(", ", needs)} in this program, so it must be mandatory (bylaw art. 15).");
+            }
 
             var entry = await db.StudyPlanCourses.FindAsync(new object[] { programId, request.CourseId }, ct);
             if (entry == null)
@@ -272,6 +291,8 @@ namespace CHS.BLL.Services
             }
             entry.Category = request.Category;
             entry.RecommendedLevel = request.RecommendedLevel;
+            entry.RecommendedSemester = request.RecommendedSemester;
+            entry.RequirementGroupId = request.RequirementGroupId;
             await db.SaveChangesAsync(ct);
             return Result.Ok();
         }
@@ -286,6 +307,62 @@ namespace CHS.BLL.Services
             await db.SaveChangesAsync(ct);
             return Result.Ok();
         }
+
+        private IQueryable<RequirementGroupDto> GroupQuery(Expression<Func<ProgramRequirementGroup, bool>> filter) =>
+            db.RequirementGroups.AsNoTracking().Where(filter).OrderBy(g => g.SortOrder).ThenBy(g => g.Name)
+                .Select(g => new RequirementGroupDto(g.Id, g.ProgramId, g.Name, g.RequiredHours, g.SortOrder,
+                    db.StudyPlanCourses.Where(p => p.RequirementGroupId == g.Id).Sum(p => (int?)p.Course!.CreditHours) ?? 0));
+
+        public async Task<Result<IReadOnlyList<RequirementGroupDto>>> GetRequirementGroupsAsync(int programId, CancellationToken ct = default)
+        {
+            if (!await db.Programs.AnyAsync(p => p.Id == programId, ct))
+                return Result<IReadOnlyList<RequirementGroupDto>>.NotFound("Program not found.");
+            return Result<IReadOnlyList<RequirementGroupDto>>.Ok(await GroupQuery(g => g.ProgramId == programId).ToListAsync(ct));
+        }
+
+        public async Task<Result<RequirementGroupDto>> CreateRequirementGroupAsync(int programId, RequirementGroupRequest request, CancellationToken ct = default)
+        {
+            if (!await db.Programs.AnyAsync(p => p.Id == programId, ct))
+                return Result<RequirementGroupDto>.NotFound("Program not found.");
+            var name = request.Name.Trim();
+            if (await db.RequirementGroups.AnyAsync(g => g.ProgramId == programId && g.Name == name, ct))
+                return Result<RequirementGroupDto>.Conflict($"The program already has a group named {name}.");
+
+            var group = new ProgramRequirementGroup { ProgramId = programId, Name = name, RequiredHours = request.RequiredHours, SortOrder = request.SortOrder };
+            db.RequirementGroups.Add(group);
+            await db.SaveChangesAsync(ct);
+            return Result<RequirementGroupDto>.Created(await GroupQuery(g => g.Id == group.Id).FirstAsync(ct));
+        }
+
+        public async Task<Result<RequirementGroupDto>> UpdateRequirementGroupAsync(int programId, int groupId, RequirementGroupRequest request, CancellationToken ct = default)
+        {
+            var group = await db.RequirementGroups.FirstOrDefaultAsync(g => g.Id == groupId && g.ProgramId == programId, ct);
+            if (group == null)
+                return Result<RequirementGroupDto>.NotFound("Requirement group not found.");
+            var name = request.Name.Trim();
+            if (await db.RequirementGroups.AnyAsync(g => g.ProgramId == programId && g.Name == name && g.Id != groupId, ct))
+                return Result<RequirementGroupDto>.Conflict($"The program already has a group named {name}.");
+
+            group.Name = name;
+            group.RequiredHours = request.RequiredHours;
+            group.SortOrder = request.SortOrder;
+            await db.SaveChangesAsync(ct);
+            return Result<RequirementGroupDto>.Ok(await GroupQuery(g => g.Id == groupId).FirstAsync(ct));
+        }
+
+        /// <summary>Deletes the group; its courses stay in the plan without a group.</summary>
+        public async Task<Result> DeleteRequirementGroupAsync(int programId, int groupId, CancellationToken ct = default)
+        {
+            var group = await db.RequirementGroups.FirstOrDefaultAsync(g => g.Id == groupId && g.ProgramId == programId, ct);
+            if (group == null)
+                return Result.NotFound("Requirement group not found.");
+
+            foreach (var entry in await db.StudyPlanCourses.Where(p => p.RequirementGroupId == groupId).ToListAsync(ct))
+                entry.RequirementGroupId = null;
+            db.RequirementGroups.Remove(group);
+            await db.SaveChangesAsync(ct);
+            return Result.Ok();
+        }
         #endregion
 
         #region Courses
@@ -293,7 +370,8 @@ namespace CHS.BLL.Services
             source.AsNoTracking().Select(c => new CourseDto(c.Id, c.Code, c.Title, c.Description, c.CreditHours, c.IsActive,
                 c.HasPracticalExam, c.DepartmentId, c.Department!.Name,
                 c.Requisites.Select(r => new RequisiteDto(r.RequiredCourseId, r.RequiredCourse!.Code, r.RequiredCourse.Title, r.Type)).ToList(),
-                c.IsPassFail, c.MinimumEarnedHours));
+                c.IsPassFail, c.MinimumEarnedHours, c.IsHumanities, c.ContinuesCourseId,
+                c.ContinuesCourse != null ? c.ContinuesCourse.Code : null));
 
         public Task<PagedResult<CourseDto>> GetCoursesAsync(CourseQuery query, PageRequest page, CancellationToken ct = default)
         {
@@ -360,6 +438,23 @@ namespace CHS.BLL.Services
                 await db.Sections.AnyAsync(s => s.CourseId == id && s.GradeStatus != GradeStatus.NotEntered && s.GradeStatus != GradeStatus.Published, ct))
                 return Result.Conflict("Marks are being entered for this course; finish or clear them before changing whether it has a practical exam.");
 
+            // Arts. 24 and 25, checked when a course is created or its hours or kind change (older courses keep theirs).
+            if (id == null || course.CreditHours != request.CreditHours || course.IsHumanities != request.IsHumanities || course.IsPassFail != request.IsPassFail)
+            {
+                if (CoursePolicy.HoursProblem(request.CreditHours, request.IsHumanities, request.IsPassFail) is string hoursProblem)
+                    return Result.Invalid(hoursProblem);
+            }
+            if (request.ContinuesCourseId is int continues)
+            {
+                if (continues == id)
+                    return Result.Invalid("A course cannot continue itself.");
+                var first = await db.Courses.AsNoTracking().Where(c => c.Id == continues).Select(c => new { c.ContinuesCourseId }).FirstOrDefaultAsync(ct);
+                if (first == null)
+                    return Result.NotFound("The course it continues was not found.");
+                if (id != null && first.ContinuesCourseId == id)
+                    return Result.Invalid("That course already continues this one.");
+            }
+
             course.Code = code;
             course.Title = request.Title.Trim();
             course.Description = request.Description?.Trim();
@@ -369,6 +464,8 @@ namespace CHS.BLL.Services
             course.HasPracticalExam = request.HasPracticalExam;
             course.IsPassFail = request.IsPassFail;
             course.MinimumEarnedHours = request.MinimumEarnedHours;
+            course.IsHumanities = request.IsHumanities;
+            course.ContinuesCourseId = request.ContinuesCourseId;
             return null;
         }
 
@@ -379,6 +476,8 @@ namespace CHS.BLL.Services
                 return Result.NotFound("Course not found.");
             if (await db.Sections.AnyAsync(s => s.CourseId == id, ct))
                 return Result.Conflict("The course has sections. Mark it inactive instead of deleting it.");
+            if (await db.Courses.AnyAsync(c => c.ContinuesCourseId == id, ct))
+                return Result.Conflict("Another course continues this one.");
             if (await db.CourseRequisites.AnyAsync(r => r.RequiredCourseId == id, ct) ||
                 await db.StudyPlanCourses.AnyAsync(s => s.CourseId == id, ct))
                 return Result.Conflict("Other courses or study plans use this course.");
@@ -392,8 +491,27 @@ namespace CHS.BLL.Services
         {
             if (courseId == request.RequiredCourseId)
                 return Result.Invalid("A course cannot require itself.");
-            if (!await db.Courses.AnyAsync(c => c.Id == courseId, ct) || !await db.Courses.AnyAsync(c => c.Id == request.RequiredCourseId, ct))
+            var course = await db.Courses.AsNoTracking().FirstOrDefaultAsync(c => c.Id == courseId, ct);
+            var required = await db.Courses.AsNoTracking().FirstOrDefaultAsync(c => c.Id == request.RequiredCourseId, ct);
+            if (course == null || required == null)
                 return Result.NotFound("Course not found.");
+            if (request.Type == RequisiteType.Prerequisite)
+            {
+                // Art. 15: the prerequisite is a mandatory course of the same program, with a lower code.
+                if (!CoursePolicy.PrerequisiteLevelAllowed(course.Code, required.Code))
+                    return Result.Invalid($"{required.Code} is a higher level than {course.Code}; a prerequisite must have a lower code (bylaw art. 15).");
+                var plans = await db.StudyPlanCourses.AsNoTracking().Where(p => p.CourseId == courseId)
+                    .Select(p => new
+                    {
+                        p.Program!.Code,
+                        Required = db.StudyPlanCourses.Where(q => q.ProgramId == p.ProgramId && q.CourseId == request.RequiredCourseId)
+                            .Select(q => (CourseCategory?)q.Category).FirstOrDefault()
+                    })
+                    .ToListAsync(ct);
+                var outside = plans.Where(p => p.Required != CourseCategory.Mandatory).Select(p => p.Code).ToList();
+                if (outside.Count > 0)
+                    return Result.Invalid($"{required.Code} must be a mandatory course of {string.Join(", ", outside)} to be a prerequisite of {course.Code} (bylaw art. 15).");
+            }
             if (await db.CourseRequisites.AnyAsync(r => r.CourseId == courseId && r.RequiredCourseId == request.RequiredCourseId, ct))
                 return Result.Conflict("This requisite already exists.");
             if (await CreatesCycleAsync(courseId, request.RequiredCourseId, ct))

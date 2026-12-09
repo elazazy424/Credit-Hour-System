@@ -49,12 +49,13 @@ namespace CHS.BLL.Services
             source.AsNoTracking().Select(s => new StudentDto(s.Id, s.StudentNumber, s.FullName, s.Email, s.Phone,
                 s.ProgramId, s.Program!.Name, s.AdvisorId, s.Advisor != null ? s.Advisor.FullName : null,
                 s.AdmissionYear, s.Status, s.CumulativeGpa, s.EarnedCreditHours, s.Standing,
-                // Bylaw art. 28 levels (same thresholds as LevelPolicy, written out so SQL can compute them).
-                s.EarnedCreditHours >= 102 ? 4 : s.EarnedCreditHours >= 66 ? 3 : s.EarnedCreditHours >= 32 ? 2 : 1,
+                // Bylaw art. 28: the level set at the start of the academic year.
+                s.Level,
                 s.WarningCount, s.SecondaryTrack, s.IsAuditor, s.ProgramChanges,
                 // Bylaw art. 28 rating (same thresholds as RatingPolicy).
                 s.CumulativeGpa >= 3.5m ? "Excellent" : s.CumulativeGpa >= 3.0m ? "VeryGood" : s.CumulativeGpa >= 2.5m ? "Good"
-                    : s.CumulativeGpa >= 2.0m ? "Pass" : s.CumulativeGpa >= 1.0m ? "Weak" : "VeryWeak"));
+                    : s.CumulativeGpa >= 2.0m ? "Pass" : s.CumulativeGpa >= 1.0m ? "Weak" : "VeryWeak",
+                s.FailedAtPreviousInstitution));
 
         public Task<PagedResult<StudentDto>> GetStudentsAsync(StudentQuery query, PageRequest page, CancellationToken ct = default)
         {
@@ -149,6 +150,7 @@ namespace CHS.BLL.Services
             student.Status = r.Status;
             student.SecondaryTrack = r.SecondaryTrack;
             student.IsAuditor = r.IsAuditor;
+            student.FailedAtPreviousInstitution = r.FailedAtPreviousInstitution;
             return null;
         }
 

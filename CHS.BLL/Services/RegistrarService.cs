@@ -350,7 +350,7 @@ namespace CHS.BLL.Services
 
         private static TransferCreditDto ToDto(TransferCredit t) =>
             AcademicRecordService.ToDto(t.Id, t.CourseId, t.Course!.Code, t.Course.Title, t.Course.CreditHours, t.Institution, t.OriginalCourse,
-                t.Mark, t.Letter, t.Reason, t.ApprovedAt, t.ApprovedBy);
+                t.Mark, t.Letter, t.Reason, t.ApprovedAt, t.ApprovedBy, t.FromSemesterSystem);
 
         public async Task<Result<IReadOnlyList<TransferCreditDto>>> GetTransferCreditsAsync(int studentId, CancellationToken ct = default)
         {
@@ -362,7 +362,7 @@ namespace CHS.BLL.Services
 
         /// <summary>
         /// Counts a course passed elsewhere, after academic clearing. Not allowed once the student has passed 75% of the
-        /// program's hours; the course must have been passed (60 or more).
+        /// program's hours; the course must have been passed (60 or more, or 50 under the semester system).
         /// </summary>
         public async Task<Result<TransferCreditDto>> AddTransferCreditAsync(int studentId, TransferCreditRequest request, string? approvedBy, CancellationToken ct = default)
         {
@@ -377,14 +377,15 @@ namespace CHS.BLL.Services
                     $"The student has passed {student.EarnedCreditHours} of {student.Program.RequiredCreditHours} hours; courses can't be transferred after {TransferPolicy.MaximumHoursShare:P0}.");
             if (await db.TransferCredits.AnyAsync(t => t.StudentId == studentId && t.CourseId == course.Id, ct))
                 return Result<TransferCreditDto>.Conflict($"{course.Code} is already transferred.");
-            var (letter, _) = GradingPolicy.Calculate(request.Mark);
+            var letter = GradingPolicy.TransferLetter(request.Mark, request.FromSemesterSystem);
             if (!GradingPolicy.IsPassing(letter))
-                return Result<TransferCreditDto>.Invalid($"A mark of {request.Mark} is not a pass, so the course can't be transferred.");
+                return Result<TransferCreditDto>.Invalid($"A mark of {request.Mark} is not a pass{(request.FromSemesterSystem ? " under the semester system (50% or more)" : "")}, so the course can't be transferred.");
 
             var transfer = new TransferCredit
             {
                 StudentId = studentId, CourseId = course.Id, Institution = request.Institution.Trim(), OriginalCourse = request.OriginalCourse.Trim(),
-                Mark = request.Mark, Letter = letter, Reason = request.Reason.Trim(), ApprovedAt = clock.GetUtcNow(), ApprovedBy = approvedBy
+                Mark = request.Mark, Letter = letter, FromSemesterSystem = request.FromSemesterSystem, Reason = request.Reason.Trim(),
+                ApprovedAt = clock.GetUtcNow(), ApprovedBy = approvedBy
             };
             await using var transaction = await db.Database.BeginTransactionAsync(ct);
             audit.Reason = transfer.Reason;

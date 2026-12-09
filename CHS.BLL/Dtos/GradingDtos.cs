@@ -82,7 +82,8 @@ namespace CHS.BLL.Dtos
 
     /// <summary>A course credited from another institute or bylaw (art. 2-3); it counts as passed but not in the GPA.</summary>
     public sealed record TransferCreditDto(int Id, int CourseId, string CourseCode, string CourseTitle, int CreditHours,
-        string Institution, string OriginalCourse, decimal Mark, string Letter, string Reason, DateTimeOffset ApprovedAt, string? ApprovedBy);
+        string Institution, string OriginalCourse, decimal Mark, string Letter, string Reason, DateTimeOffset ApprovedAt, string? ApprovedBy,
+        bool FromSemesterSystem = false);
 
     public sealed record TranscriptDto(int StudentId, string StudentNumber, string StudentName, string ProgramName,
         IReadOnlyList<TranscriptSemesterDto> Semesters, decimal CumulativeGpa, int EarnedCreditHours, AcademicStanding Standing,
@@ -90,7 +91,10 @@ namespace CHS.BLL.Dtos
 
     /// <summary>Status: Passed, Transferred, PendingPrerequisite, InProgress, Failed or NotTaken.</summary>
     public sealed record AuditCourseDto(string CourseCode, string CourseTitle, int CreditHours, CourseCategory Category,
-        int RecommendedLevel, string Status, string? Letter);
+        int RecommendedLevel, string Status, string? Letter, int? RecommendedSemester = null, string? RequirementGroup = null);
+
+    /// <summary>One part of the program's hours (e.g. "Humanities", 12 hours) and the hours of it passed so far.</summary>
+    public sealed record RequirementGroupAuditDto(string Name, int RequiredHours, int EarnedHours, bool Completed);
 
     /// <summary>
     /// The degree audit. Besides hours, GPA and courses: regular semesters studied (at least 7) and since admission
@@ -101,7 +105,8 @@ namespace CHS.BLL.Dtos
         IReadOnlyList<AuditCourseDto> MandatoryCourses, IReadOnlyList<AuditCourseDto> ElectiveCourses,
         bool EligibleToGraduate, IReadOnlyList<string> OutstandingRequirements,
         int RegularSemestersStudied, int MinimumRegularSemesters, int RegularSemestersElapsed, int MaximumRegularSemesters,
-        string Rating, bool HonoursEligible, IReadOnlyList<string> HonoursNotes);
+        string Rating, bool HonoursEligible, IReadOnlyList<string> HonoursNotes,
+        IReadOnlyList<RequirementGroupAuditDto>? RequirementGroups = null);
 
     public sealed record AuditEntryDto(long Id, string EntityName, string EntityKey, string Action, string Changes,
         string? UserName, string? Reason, DateTimeOffset Timestamp);

@@ -96,6 +96,24 @@ namespace CHS.Api.Controllers.V1
         [HttpDelete("{id:int}/study-plan/{courseId:int}"), Authorize(Policy = Policies.Staff)]
         public async Task<IActionResult> RemoveStudyPlanCourse(int id, int courseId, CancellationToken ct) =>
             FromResult(await catalog.RemoveStudyPlanCourseAsync(id, courseId, ct));
+
+        /// <summary>The parts of the program's hours (e.g. humanities 12, electives 21), with the plan's hours in each.</summary>
+        [HttpGet("{id:int}/requirement-groups")]
+        public async Task<ActionResult<IReadOnlyList<RequirementGroupDto>>> RequirementGroups(int id, CancellationToken ct) =>
+            FromResult(await catalog.GetRequirementGroupsAsync(id, ct));
+
+        [HttpPost("{id:int}/requirement-groups"), Authorize(Policy = Policies.Staff)]
+        public async Task<ActionResult<RequirementGroupDto>> CreateRequirementGroup(int id, RequirementGroupRequest request, CancellationToken ct) =>
+            FromResult(await catalog.CreateRequirementGroupAsync(id, request, ct));
+
+        [HttpPut("{id:int}/requirement-groups/{groupId:int}"), Authorize(Policy = Policies.Staff)]
+        public async Task<ActionResult<RequirementGroupDto>> UpdateRequirementGroup(int id, int groupId, RequirementGroupRequest request, CancellationToken ct) =>
+            FromResult(await catalog.UpdateRequirementGroupAsync(id, groupId, request, ct));
+
+        /// <summary>Deletes the group; its courses stay in the study plan without a group.</summary>
+        [HttpDelete("{id:int}/requirement-groups/{groupId:int}"), Authorize(Policy = Policies.Staff)]
+        public async Task<IActionResult> DeleteRequirementGroup(int id, int groupId, CancellationToken ct) =>
+            FromResult(await catalog.DeleteRequirementGroupAsync(id, groupId, ct));
     }
 
     [ApiVersion("1.0")]

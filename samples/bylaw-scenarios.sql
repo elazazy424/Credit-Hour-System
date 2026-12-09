@@ -109,76 +109,76 @@ SET IDENTITY_INSERT dbo.Instructors OFF;
 
 /* ---------------------------------------------------------------- Courses (general electives) */
 SET IDENTITY_INSERT dbo.Courses ON;
-INSERT dbo.Courses (Id, Code, Title, Description, CreditHours, IsActive, HasPracticalExam, IsPassFail, MinimumEarnedHours, DepartmentId) VALUES
- (101, N'GEN201', N'General Elective 01', N'General studies elective.', 3, 1, 0, 0, NULL, 1),
- (102, N'GEN202', N'General Elective 02', N'General studies elective.', 3, 1, 0, 0, NULL, 1),
- (103, N'GEN203', N'General Elective 03', N'General studies elective.', 3, 1, 0, 0, NULL, 1),
- (104, N'GEN204', N'General Elective 04', N'General studies elective.', 3, 1, 0, 0, NULL, 1),
- (105, N'GEN205', N'General Elective 05', N'General studies elective.', 3, 1, 0, 0, NULL, 1),
- (106, N'GEN206', N'General Elective 06', N'General studies elective.', 3, 1, 0, 0, NULL, 1),
- (107, N'GEN207', N'General Elective 07', N'General studies elective.', 3, 1, 0, 0, NULL, 1),
- (108, N'GEN208', N'General Elective 08', N'General studies elective.', 3, 1, 0, 0, NULL, 1),
- (109, N'GEN209', N'General Elective 09', N'General studies elective.', 3, 1, 0, 0, NULL, 1),
- (110, N'GEN210', N'General Elective 10', N'General studies elective.', 3, 1, 0, 0, NULL, 1),
- (111, N'GEN211', N'General Elective 11', N'General studies elective.', 3, 1, 0, 0, NULL, 1),
- (112, N'GEN212', N'General Elective 12', N'General studies elective.', 3, 1, 0, 0, NULL, 1),
- (113, N'GEN213', N'General Elective 13', N'General studies elective.', 3, 1, 0, 0, NULL, 1),
- (114, N'GEN214', N'General Elective 14', N'General studies elective.', 3, 1, 0, 0, NULL, 1),
- (115, N'GEN215', N'General Elective 15', N'General studies elective.', 3, 1, 0, 0, NULL, 1),
- (116, N'GEN216', N'General Elective 16', N'General studies elective.', 3, 1, 0, 0, NULL, 1),
- (117, N'GEN217', N'General Elective 17', N'General studies elective.', 3, 1, 0, 0, NULL, 1),
- (118, N'GEN218', N'General Elective 18', N'General studies elective.', 3, 1, 0, 0, NULL, 1),
- (119, N'GEN219', N'General Elective 19', N'General studies elective.', 3, 1, 0, 0, NULL, 1),
- (120, N'GEN220', N'General Elective 20', N'General studies elective.', 3, 1, 0, 0, NULL, 1),
- (121, N'GEN221', N'General Elective 21', N'General studies elective.', 3, 1, 0, 0, NULL, 1),
- (122, N'GEN222', N'General Elective 22', N'General studies elective.', 3, 1, 0, 0, NULL, 1),
- (123, N'GEN223', N'General Elective 23', N'General studies elective.', 3, 1, 0, 0, NULL, 1),
- (124, N'GEN224', N'General Elective 24', N'General studies elective.', 3, 1, 0, 0, NULL, 1),
- (125, N'GEN225', N'General Elective 25', N'General studies elective.', 3, 1, 0, 0, NULL, 1),
- (126, N'GEN226', N'General Elective 26', N'General studies elective.', 3, 1, 0, 0, NULL, 1),
- (127, N'GEN227', N'General Elective 27', N'General studies elective.', 3, 1, 0, 0, NULL, 1),
- (128, N'GEN228', N'General Elective 28', N'General studies elective.', 3, 1, 0, 0, NULL, 1),
- (129, N'GEN229', N'General Elective 29', N'General studies elective.', 3, 1, 0, 0, NULL, 1),
- (130, N'GEN230', N'General Elective 30', N'General studies elective.', 3, 1, 0, 0, NULL, 1),
- (131, N'GEN231', N'General Elective 31', N'General studies elective.', 3, 1, 0, 0, NULL, 1),
- (132, N'GEN232', N'General Elective 32', N'General studies elective.', 3, 1, 0, 0, NULL, 1),
- (133, N'GEN233', N'General Elective 33', N'General studies elective.', 3, 1, 0, 0, NULL, 1),
- (134, N'GEN234', N'General Elective 34', N'General studies elective.', 3, 1, 0, 0, NULL, 1),
- (135, N'GEN235', N'General Elective 35', N'General studies elective.', 3, 1, 0, 0, NULL, 1),
- (136, N'GEN236', N'General Elective 36', N'General studies elective.', 3, 1, 0, 0, NULL, 1),
- (137, N'GEN237', N'General Elective 37', N'General studies elective.', 3, 1, 0, 0, NULL, 1),
- (138, N'GEN238', N'General Elective 38', N'General studies elective.', 3, 1, 0, 0, NULL, 1),
- (139, N'GEN239', N'General Elective 39', N'General studies elective.', 3, 1, 0, 0, NULL, 1),
- (140, N'GEN240', N'General Elective 40', N'General studies elective.', 3, 1, 0, 0, NULL, 1);
+INSERT dbo.Courses (Id, Code, Title, Description, CreditHours, IsActive, HasPracticalExam, IsPassFail, MinimumEarnedHours, IsHumanities, ContinuesCourseId, DepartmentId) VALUES
+ (101, N'GEN201', N'General Elective 01', N'General studies elective.', 3, 1, 0, 0, NULL, 0, NULL, 1),
+ (102, N'GEN202', N'General Elective 02', N'General studies elective.', 3, 1, 0, 0, NULL, 0, NULL, 1),
+ (103, N'GEN203', N'General Elective 03', N'General studies elective.', 3, 1, 0, 0, NULL, 0, NULL, 1),
+ (104, N'GEN204', N'General Elective 04', N'General studies elective.', 3, 1, 0, 0, NULL, 0, NULL, 1),
+ (105, N'GEN205', N'General Elective 05', N'General studies elective.', 3, 1, 0, 0, NULL, 0, NULL, 1),
+ (106, N'GEN206', N'General Elective 06', N'General studies elective.', 3, 1, 0, 0, NULL, 0, NULL, 1),
+ (107, N'GEN207', N'General Elective 07', N'General studies elective.', 3, 1, 0, 0, NULL, 0, NULL, 1),
+ (108, N'GEN208', N'General Elective 08', N'General studies elective.', 3, 1, 0, 0, NULL, 0, NULL, 1),
+ (109, N'GEN209', N'General Elective 09', N'General studies elective.', 3, 1, 0, 0, NULL, 0, NULL, 1),
+ (110, N'GEN210', N'General Elective 10', N'General studies elective.', 3, 1, 0, 0, NULL, 0, NULL, 1),
+ (111, N'GEN211', N'General Elective 11', N'General studies elective.', 3, 1, 0, 0, NULL, 0, NULL, 1),
+ (112, N'GEN212', N'General Elective 12', N'General studies elective.', 3, 1, 0, 0, NULL, 0, NULL, 1),
+ (113, N'GEN213', N'General Elective 13', N'General studies elective.', 3, 1, 0, 0, NULL, 0, NULL, 1),
+ (114, N'GEN214', N'General Elective 14', N'General studies elective.', 3, 1, 0, 0, NULL, 0, NULL, 1),
+ (115, N'GEN215', N'General Elective 15', N'General studies elective.', 3, 1, 0, 0, NULL, 0, NULL, 1),
+ (116, N'GEN216', N'General Elective 16', N'General studies elective.', 3, 1, 0, 0, NULL, 0, NULL, 1),
+ (117, N'GEN217', N'General Elective 17', N'General studies elective.', 3, 1, 0, 0, NULL, 0, NULL, 1),
+ (118, N'GEN218', N'General Elective 18', N'General studies elective.', 3, 1, 0, 0, NULL, 0, NULL, 1),
+ (119, N'GEN219', N'General Elective 19', N'General studies elective.', 3, 1, 0, 0, NULL, 0, NULL, 1),
+ (120, N'GEN220', N'General Elective 20', N'General studies elective.', 3, 1, 0, 0, NULL, 0, NULL, 1),
+ (121, N'GEN221', N'General Elective 21', N'General studies elective.', 3, 1, 0, 0, NULL, 0, NULL, 1),
+ (122, N'GEN222', N'General Elective 22', N'General studies elective.', 3, 1, 0, 0, NULL, 0, NULL, 1),
+ (123, N'GEN223', N'General Elective 23', N'General studies elective.', 3, 1, 0, 0, NULL, 0, NULL, 1),
+ (124, N'GEN224', N'General Elective 24', N'General studies elective.', 3, 1, 0, 0, NULL, 0, NULL, 1),
+ (125, N'GEN225', N'General Elective 25', N'General studies elective.', 3, 1, 0, 0, NULL, 0, NULL, 1),
+ (126, N'GEN226', N'General Elective 26', N'General studies elective.', 3, 1, 0, 0, NULL, 0, NULL, 1),
+ (127, N'GEN227', N'General Elective 27', N'General studies elective.', 3, 1, 0, 0, NULL, 0, NULL, 1),
+ (128, N'GEN228', N'General Elective 28', N'General studies elective.', 3, 1, 0, 0, NULL, 0, NULL, 1),
+ (129, N'GEN229', N'General Elective 29', N'General studies elective.', 3, 1, 0, 0, NULL, 0, NULL, 1),
+ (130, N'GEN230', N'General Elective 30', N'General studies elective.', 3, 1, 0, 0, NULL, 0, NULL, 1),
+ (131, N'GEN231', N'General Elective 31', N'General studies elective.', 3, 1, 0, 0, NULL, 0, NULL, 1),
+ (132, N'GEN232', N'General Elective 32', N'General studies elective.', 3, 1, 0, 0, NULL, 0, NULL, 1),
+ (133, N'GEN233', N'General Elective 33', N'General studies elective.', 3, 1, 0, 0, NULL, 0, NULL, 1),
+ (134, N'GEN234', N'General Elective 34', N'General studies elective.', 3, 1, 0, 0, NULL, 0, NULL, 1),
+ (135, N'GEN235', N'General Elective 35', N'General studies elective.', 3, 1, 0, 0, NULL, 0, NULL, 1),
+ (136, N'GEN236', N'General Elective 36', N'General studies elective.', 3, 1, 0, 0, NULL, 0, NULL, 1),
+ (137, N'GEN237', N'General Elective 37', N'General studies elective.', 3, 1, 0, 0, NULL, 0, NULL, 1),
+ (138, N'GEN238', N'General Elective 38', N'General studies elective.', 3, 1, 0, 0, NULL, 0, NULL, 1),
+ (139, N'GEN239', N'General Elective 39', N'General studies elective.', 3, 1, 0, 0, NULL, 0, NULL, 1),
+ (140, N'GEN240', N'General Elective 40', N'General studies elective.', 3, 1, 0, 0, NULL, 0, NULL, 1);
 SET IDENTITY_INSERT dbo.Courses OFF;
 
 /* ---------------------------------------------------------------- StudyPlanCourses (GEN201 and GEN202 count as CS electives) */
-INSERT dbo.StudyPlanCourses (ProgramId, CourseId, Category, RecommendedLevel) VALUES
- (1, 101, N'Elective', 3),
- (1, 102, N'Elective', 3);
+INSERT dbo.StudyPlanCourses (ProgramId, CourseId, Category, RecommendedLevel, RecommendedSemester, RequirementGroupId) VALUES
+ (1, 101, N'Elective', 3, NULL, NULL),
+ (1, 102, N'Elective', 3, NULL, NULL);
 
 /* ---------------------------------------------------------------- Students (GPA, hours, standing and warnings as the API calculates them) */
 SET IDENTITY_INSERT dbo.Students ON;
-INSERT dbo.Students (Id, StudentNumber, FullName, Email, NationalId, DateOfBirth, Phone, ProgramId, AdvisorId, AdmissionYear, Status, SecondaryTrack, IsAuditor, ProgramChanges, CumulativeGpa, EarnedCreditHours, Standing, WarningCount, FinalChanceFromSemesterId) VALUES
- (101, N'20250101', N'Omar Khaled', N'omar.khaled@student.example.edu', NULL, '2007-06-21', NULL, 1, 2, 2025, N'Active', N'Mathematics', 0, 0, 3.3, 15, N'Good', 0, NULL),   -- art. 13/14 minimum load: 9 hours in Fall 2026 (a withdrawal is refused), only 3 in Spring 2027 (on the under-minimum list)
- (102, N'20250102', N'Laila Fouad', N'laila.fouad@student.example.edu', NULL, '2007-07-22', NULL, 1, 2, 2025, N'Active', N'Mathematics', 0, 0, 2.7, 15, N'Good', 0, NULL),   -- art. 13 minimum load exceptions for Fall 2026 and Spring 2027: may withdraw below 9 hours, not on the under-minimum list
- (103, N'20250103', N'Rana Hesham', N'rana.hesham@student.example.edu', NULL, '2007-08-23', NULL, 1, 2, 2025, N'Active', N'Mathematics', 0, 0, 3.59, 11, N'Good', 0, NULL),   -- art. 17 incompletes: CSE102 is I from Spring 2026 (make-up final until 2027-07-31); two I's in Fall 2026, a third is refused
- (104, N'20230104', N'Tamer Said', N'tamer.said@student.example.edu', NULL, '2005-09-24', NULL, 1, 3, 2023, N'Active', N'Mathematics', 0, 0, 2.64, 39, N'Good', 0, NULL),   -- art. 17: GEN205 is I from Spring 2024, past its deadline (2025-07-31): expiring makes it W; Fall 2026 GEN202 coursework 14/40, a missed final gives W
- (105, N'20220105', N'Mostafa Gamal', N'mostafa.gamal@student.example.edu', NULL, '2004-10-25', NULL, 1, 3, 2022, N'Active', N'Mathematics', 0, 0, 3.15, 72, N'Good', 0, NULL),   -- arts. 21/22: 72 hours passed - may register CSE399 (needs 66) but not CSE499 (needs 96)
- (106, N'20210106', N'Yara Nabil', N'yara.nabil@student.example.edu', NULL, '2003-11-26', NULL, 1, 2, 2021, N'Active', N'Mathematics', 0, 0, 2.7, 117, N'Good', 0, NULL),   -- art. 13: 117 of 136 hours, can graduate this year, so 21 hours (GPA alone allows 18); art. 3: no more transfers (over 75%); art. 21: NP in CSE399 (Summer 2026); art. 26: GEN207's final clashes with her CSE351
- (107, N'20240107', N'Hossam Fathy', N'hossam.fathy@student.example.edu', NULL, '2006-12-27', NULL, 1, 3, 2024, N'Active', N'Mathematics', 0, 1, 3.12, 36, N'Good', 0, NULL),   -- art. 3: MTH101 and CSE101 transferred from another university; changed program once (one change left)
- (108, N'20250108', N'Dina Magdy', N'dina.magdy@student.example.edu', NULL, '2007-01-01', NULL, 1, 2, 2025, N'Active', N'Science', 0, 2, 2.56, 12, N'Good', 0, NULL),   -- art. 2: science track, hasn't passed MTH102, so no level 2 courses; art. 3: already changed program twice
- (109, N'20250109', N'Ali Hassan', N'ali.hassan@student.example.edu', NULL, '2007-02-02', NULL, 1, 3, 2025, N'Active', N'Mathematics', 1, 0, 0.67, 6, N'Good', 0, NULL),   -- art. 1: auditing student - GPA 0.67 but no warnings, not counted for non-registration or the ranking
- (110, N'20160110', N'Sherif Mounir', N'sherif.mounir@student.example.edu', NULL, '1998-03-03', NULL, 1, 3, 2016, N'Dismissed', N'Mathematics', 0, 0, 2.3, 90, N'Dismissed', 0, NULL),   -- art. 20: admitted 2016, 21 regular semesters without graduating - dismissed (the maximum is 20)
- (111, N'20160111', N'Nadia Samy', N'nadia.samy@student.example.edu', NULL, '1998-04-04', NULL, 1, 2, 2016, N'Active', N'Mathematics', 0, 0, 3, 105, N'Good', 0, NULL),   -- art. 20: admitted 2016 but the board suspended Fall 2019 and Spring 2020, so 19 regular semesters count; also suspended for Spring 2027
- (112, N'20190112', N'Mahmoud Adel', N'mahmoud.adel@student.example.edu', NULL, '2001-05-05', NULL, 1, 2, 2019, N'Graduated', N'Mathematics', 0, 0, 4, 138, N'Good', 0, NULL),   -- arts. 12/28: graduated in 4 years with every level very good and no F - Excellent, honours, first in the ranking
- (113, N'20180113', N'Heba Ramzy', N'heba.ramzy@student.example.edu', NULL, '2000-06-06', NULL, 1, 3, 2018, N'Graduated', N'Mathematics', 0, 0, 3.3, 138, N'Good', 0, NULL),   -- arts. 12/28: graduated after 5 years and failed GEN210 once - Very good, no honours, second in the ranking
- (114, N'20240114', N'Mona Ezz', N'mona.ezz@student.example.edu', NULL, '2006-07-07', NULL, 1, 2, 2024, N'Active', N'Mathematics', 0, 0, 3, 27, N'Good', 0, NULL),   -- art. 11: didn't register for Fall 2026 - issuing the warnings for Fall 2026 warns her (and Mariam 20220001)
- (115, N'20240115', N'Khaled Wael', N'khaled.wael@student.example.edu', NULL, '2006-08-08', NULL, 1, 3, 2024, N'Active', N'Mathematics', 0, 0, 1.74, 20, N'FinalWarning', 3, NULL),   -- art. 11: warned for not registering in Spring 2026; GPA under 2, so 15 hours at most; art. 18: absent 4 of 15 weeks in CSE221, barred from the final
- (116, N'20240116', N'Adel Yousry', N'adel.yousry@student.example.edu', NULL, '2006-09-09', NULL, 1, 3, 2024, N'Active', N'Mathematics', 0, 0, 0.6, 9, N'FinalWarning', 3, NULL),   -- art. 20: 3 warnings in a row at level 1 - final warning; GPA under 1, so 12 hours at most; art. 19: failed MTH101 twice, so a third attempt is capped at C+
- (117, N'20240117', N'Fady Louis', N'fady.louis@student.example.edu', NULL, '2006-10-10', NULL, 1, 2, 2024, N'Active', N'Mathematics', 0, 0, 2.72, 21, N'Good', 0, NULL),   -- art. 19: already retook 9 hours to improve grades (MTH101, CSE101, MTH102) - improving CSE102 is refused
- (118, N'20240118', N'Noha Saeed', N'noha.saeed@student.example.edu', NULL, '2006-11-11', NULL, 1, 2, 2024, N'Active', N'Mathematics', 0, 0, 2.52, 20, N'Good', 0, NULL),   -- art. 16: took CSE102 under a waiver without CSE101, which she hasn't passed - the CSE102 pass is held; retaking CSE101 a third time (capped at C+)
- (119, N'20220119', N'Samar Lotfy', N'samar.lotfy@student.example.edu', NULL, '2004-12-12', NULL, 1, 3, 2022, N'Active', N'Mathematics', 0, 0, 1.15, 122, N'FinalWarning', 6, 3);   -- art. 20: dismissed after 6 warnings with 122 of 136 hours (over 80%); the board gave a final chance from Fall 2026 - final warning
+INSERT dbo.Students (Id, StudentNumber, FullName, Email, NationalId, DateOfBirth, Phone, ProgramId, AdvisorId, AdmissionYear, Status, SecondaryTrack, IsAuditor, ProgramChanges, FailedAtPreviousInstitution, Level, CumulativeGpa, EarnedCreditHours, Standing, WarningCount, FinalChanceFromSemesterId) VALUES
+ (101, N'20250101', N'Omar Khaled', N'omar.khaled@student.example.edu', NULL, '2007-06-21', NULL, 1, 2, 2025, N'Active', N'Mathematics', 0, 0, 0, 1, 3.3, 15, N'Good', 0, NULL),   -- art. 13/14 minimum load: 9 hours in Fall 2026 (a withdrawal is refused), only 3 in Spring 2027 (on the under-minimum list)
+ (102, N'20250102', N'Laila Fouad', N'laila.fouad@student.example.edu', NULL, '2007-07-22', NULL, 1, 2, 2025, N'Active', N'Mathematics', 0, 0, 0, 1, 2.7, 15, N'Good', 0, NULL),   -- art. 13 minimum load exceptions for Fall 2026 and Spring 2027: may withdraw below 9 hours, not on the under-minimum list
+ (103, N'20250103', N'Rana Hesham', N'rana.hesham@student.example.edu', NULL, '2007-08-23', NULL, 1, 2, 2025, N'Active', N'Mathematics', 0, 0, 0, 1, 3.59, 11, N'Good', 0, NULL),   -- art. 17 incompletes: CSE102 is I from Spring 2026 (make-up final until 2027-07-31); two I's in Fall 2026, a third is refused
+ (104, N'20230104', N'Tamer Said', N'tamer.said@student.example.edu', NULL, '2005-09-24', NULL, 1, 3, 2023, N'Active', N'Mathematics', 0, 0, 0, 2, 2.64, 39, N'Good', 0, NULL),   -- art. 17: GEN205 is I from Spring 2024, past its deadline (2025-07-31): expiring makes it W; Fall 2026 GEN202 coursework 14/40, a missed final gives W
+ (105, N'20220105', N'Mostafa Gamal', N'mostafa.gamal@student.example.edu', NULL, '2004-10-25', NULL, 1, 3, 2022, N'Active', N'Mathematics', 0, 0, 0, 3, 3.15, 72, N'Good', 0, NULL),   -- arts. 21/22: 72 hours passed - may register CSE399 (needs 66) but not CSE499 (needs 96)
+ (106, N'20210106', N'Yara Nabil', N'yara.nabil@student.example.edu', NULL, '2003-11-26', NULL, 1, 2, 2021, N'Active', N'Mathematics', 0, 0, 0, 4, 2.7, 117, N'Good', 0, NULL),   -- art. 13: 117 of 136 hours, can graduate this year, so 21 hours (GPA alone allows 18); art. 3: no more transfers (over 75%); art. 21: NP in CSE399 (Summer 2026); art. 26: GEN207's final clashes with her CSE351
+ (107, N'20240107', N'Hossam Fathy', N'hossam.fathy@student.example.edu', NULL, '2006-12-27', NULL, 1, 3, 2024, N'Active', N'Mathematics', 0, 1, 0, 2, 3.12, 36, N'Good', 0, NULL),   -- art. 3: MTH101 and CSE101 transferred from another university; changed program once (one change left)
+ (108, N'20250108', N'Dina Magdy', N'dina.magdy@student.example.edu', NULL, '2007-01-01', NULL, 1, 2, 2025, N'Active', N'Science', 0, 2, 0, 1, 2.56, 12, N'Good', 0, NULL),   -- art. 2: science track, hasn't passed MTH102, so no level 2 courses; art. 3: already changed program twice
+ (109, N'20250109', N'Ali Hassan', N'ali.hassan@student.example.edu', NULL, '2007-02-02', NULL, 1, 3, 2025, N'Active', N'Mathematics', 1, 0, 0, 1, 0.67, 6, N'Good', 0, NULL),   -- art. 1: auditing student - GPA 0.67 but no warnings, not counted for non-registration or the ranking
+ (110, N'20160110', N'Sherif Mounir', N'sherif.mounir@student.example.edu', NULL, '1998-03-03', NULL, 1, 3, 2016, N'Dismissed', N'Mathematics', 0, 0, 0, 3, 2.3, 90, N'Dismissed', 0, NULL),   -- art. 20: admitted 2016, 21 regular semesters without graduating - dismissed (the maximum is 20)
+ (111, N'20160111', N'Nadia Samy', N'nadia.samy@student.example.edu', NULL, '1998-04-04', NULL, 1, 2, 2016, N'Active', N'Mathematics', 0, 0, 0, 4, 3, 105, N'Good', 0, NULL),   -- art. 20: admitted 2016 but the board suspended Fall 2019 and Spring 2020, so 19 regular semesters count; also suspended for Spring 2027
+ (112, N'20190112', N'Mahmoud Adel', N'mahmoud.adel@student.example.edu', NULL, '2001-05-05', NULL, 1, 2, 2019, N'Graduated', N'Mathematics', 0, 0, 0, 4, 4, 138, N'Good', 0, NULL),   -- arts. 12/28: graduated in 4 years with every level very good and no F - Excellent, honours, first in the ranking
+ (113, N'20180113', N'Heba Ramzy', N'heba.ramzy@student.example.edu', NULL, '2000-06-06', NULL, 1, 3, 2018, N'Graduated', N'Mathematics', 0, 0, 0, 4, 3.3, 138, N'Good', 0, NULL),   -- arts. 12/28: graduated after 5 years and failed GEN210 once - Very good, no honours, second in the ranking
+ (114, N'20240114', N'Mona Ezz', N'mona.ezz@student.example.edu', NULL, '2006-07-07', NULL, 1, 2, 2024, N'Active', N'Mathematics', 0, 0, 0, 1, 3, 27, N'Good', 0, NULL),   -- art. 11: didn't register for Fall 2026 - issuing the warnings for Fall 2026 warns her (and Mariam 20220001)
+ (115, N'20240115', N'Khaled Wael', N'khaled.wael@student.example.edu', NULL, '2006-08-08', NULL, 1, 3, 2024, N'Active', N'Mathematics', 0, 0, 0, 1, 1.74, 20, N'FinalWarning', 3, NULL),   -- art. 11: warned for not registering in Spring 2026; GPA under 2, so 15 hours at most; art. 18: absent 4 of 15 weeks in CSE221, barred from the final
+ (116, N'20240116', N'Adel Yousry', N'adel.yousry@student.example.edu', NULL, '2006-09-09', NULL, 1, 3, 2024, N'Active', N'Mathematics', 0, 0, 0, 1, 0.6, 9, N'FinalWarning', 3, NULL),   -- art. 20: 3 warnings in a row at level 1 - final warning; GPA under 1, so 12 hours at most; art. 19: failed MTH101 twice, so a third attempt is capped at C+
+ (117, N'20240117', N'Fady Louis', N'fady.louis@student.example.edu', NULL, '2006-10-10', NULL, 1, 2, 2024, N'Active', N'Mathematics', 0, 0, 0, 1, 2.72, 21, N'Good', 0, NULL),   -- art. 19: already retook 9 hours to improve grades (MTH101, CSE101, MTH102) - improving CSE102 is refused
+ (118, N'20240118', N'Noha Saeed', N'noha.saeed@student.example.edu', NULL, '2006-11-11', NULL, 1, 2, 2024, N'Active', N'Mathematics', 0, 0, 0, 1, 2.52, 20, N'Good', 0, NULL),   -- art. 16: took CSE102 under a waiver without CSE101, which she hasn't passed - the CSE102 pass is held; retaking CSE101 a third time (capped at C+)
+ (119, N'20220119', N'Samar Lotfy', N'samar.lotfy@student.example.edu', NULL, '2004-12-12', NULL, 1, 3, 2022, N'Active', N'Mathematics', 0, 0, 0, 4, 1.15, 122, N'FinalWarning', 6, 3);   -- art. 20: dismissed after 6 warnings with 122 of 136 hours (over 80%); the board gave a final chance from Fall 2026 - final warning
 SET IDENTITY_INSERT dbo.Students OFF;
 
 /* ---------------------------------------------------------------- Sections */
@@ -907,7 +907,7 @@ INSERT dbo.SemesterRecords (StudentId, SemesterId, SemesterGpa, AttemptedHours, 
  (104, 117, 2.7, 7, 7, 2.7, N'Good', 1, 0, 0),
  (104, 118, 2.3, 6, 6, 2.61, N'Good', 1, 0, 0),
  (104, 1, 2.7, 6, 6, 2.63, N'Good', 1, 0, 0),
- (104, 2, 2.7, 6, 6, 2.64, N'Good', 2, 0, 0),
+ (104, 2, 2.7, 6, 6, 2.64, N'Good', 1, 0, 0),
  (105, 113, 3.3, 9, 9, 3.3, N'Good', 1, 0, 0),
  (105, 114, 3.3, 9, 9, 3.3, N'Good', 1, 0, 0),
  (105, 115, 3, 9, 9, 3.2, N'Good', 1, 0, 0),
@@ -919,14 +919,14 @@ INSERT dbo.SemesterRecords (StudentId, SemesterId, SemesterGpa, AttemptedHours, 
  (106, 111, 2.7, 14, 14, 2.7, N'Good', 1, 0, 0),
  (106, 112, 2.7, 13, 13, 2.7, N'Good', 1, 0, 0),
  (106, 113, 2.7, 12, 12, 2.7, N'Good', 1, 0, 0),
- (106, 114, 2.7, 12, 12, 2.7, N'Good', 2, 0, 0),
+ (106, 114, 2.7, 12, 12, 2.7, N'Good', 1, 0, 0),
  (106, 115, 2.7, 12, 12, 2.7, N'Good', 2, 0, 0),
  (106, 116, 2.7, 12, 12, 2.7, N'Good', 2, 0, 0),
  (106, 117, 2.7, 12, 12, 2.7, N'Good', 3, 0, 0),
  (106, 118, 2.7, 12, 12, 2.7, N'Good', 3, 0, 0),
- (106, 119, 0, 0, 0, 2.7, N'Good', 4, 0, 0),
+ (106, 119, 0, 0, 0, 2.7, N'Good', 3, 0, 0),
  (106, 1, 2.7, 9, 9, 2.7, N'Good', 3, 0, 0),
- (106, 2, 2.7, 9, 9, 2.7, N'Good', 4, 0, 0),
+ (106, 2, 2.7, 9, 9, 2.7, N'Good', 3, 0, 0),
  (107, 117, 3, 9, 9, 3, N'Good', 1, 0, 0),
  (107, 118, 3, 9, 9, 3, N'Good', 1, 0, 0),
  (107, 1, 3.3, 6, 6, 3.08, N'Good', 1, 0, 0),
@@ -946,7 +946,7 @@ INSERT dbo.SemesterRecords (StudentId, SemesterId, SemesterGpa, AttemptedHours, 
  (110, 109, 2.3, 6, 6, 2.3, N'Good', 2, 0, 0),
  (110, 110, 2.3, 6, 6, 2.3, N'Good', 2, 0, 0),
  (110, 111, 2.3, 6, 6, 2.3, N'Good', 2, 0, 0),
- (110, 112, 2.3, 6, 6, 2.3, N'Good', 3, 0, 0),
+ (110, 112, 2.3, 6, 6, 2.3, N'Good', 2, 0, 0),
  (110, 113, 2.3, 6, 6, 2.3, N'Good', 3, 0, 0),
  (110, 114, 2.3, 6, 6, 2.3, N'Good', 3, 0, 0),
  (110, 115, 2.3, 6, 6, 2.3, N'Good', 3, 0, 0),
@@ -979,13 +979,13 @@ INSERT dbo.SemesterRecords (StudentId, SemesterId, SemesterGpa, AttemptedHours, 
  (113, 105, 3.3, 14, 14, 3.3, N'Good', 1, 0, 0),
  (113, 106, 3.3, 13, 13, 3.3, N'Good', 1, 0, 0),
  (113, 107, 2.48, 12, 9, 3.05, N'Good', 1, 0, 0),
- (113, 108, 3.3, 12, 12, 3.3, N'Good', 2, 0, 0),
+ (113, 108, 3.3, 12, 12, 3.3, N'Good', 1, 0, 0),
  (113, 109, 3.3, 12, 12, 3.3, N'Good', 2, 0, 0),
  (113, 110, 3.3, 12, 12, 3.3, N'Good', 2, 0, 0),
  (113, 111, 3.3, 12, 12, 3.3, N'Good', 3, 0, 0),
  (113, 112, 3.3, 15, 15, 3.3, N'Good', 3, 0, 0),
  (113, 113, 3.3, 18, 18, 3.3, N'Good', 3, 0, 0),
- (113, 114, 3.3, 21, 21, 3.3, N'Good', 4, 0, 0),
+ (113, 114, 3.3, 21, 21, 3.3, N'Good', 3, 0, 0),
  (114, 117, 3, 8, 8, 3, N'Good', 1, 0, 0),
  (114, 118, 3, 7, 7, 3, N'Good', 1, 0, 0),
  (114, 1, 3, 6, 6, 3, N'Good', 1, 0, 0),
@@ -1030,9 +1030,9 @@ SET IDENTITY_INSERT dbo.StudentSuspensions OFF;
 
 /* ---------------------------------------------------------------- TransferCredits */
 SET IDENTITY_INSERT dbo.TransferCredits ON;
-INSERT dbo.TransferCredits (Id, StudentId, CourseId, Institution, OriginalCourse, Mark, Letter, Reason, ApprovedAt, ApprovedBy) VALUES
- (1, 107, 1, N'Ain Shams University', N'MATH 101 Calculus 1', 78, N'BMinus', N'Academic clearing approved by the board.', '2024-09-10T10:00:00+02:00', N'registrar'),
- (2, 107, 3, N'Ain Shams University', N'CS 110 Programming 1', 88, N'BPlus', N'Academic clearing approved by the board.', '2024-09-10T10:00:00+02:00', N'registrar');
+INSERT dbo.TransferCredits (Id, StudentId, CourseId, Institution, OriginalCourse, Mark, Letter, FromSemesterSystem, Reason, ApprovedAt, ApprovedBy) VALUES
+ (1, 107, 1, N'Ain Shams University', N'MATH 101 Calculus 1', 78, N'BMinus', 0, N'Academic clearing approved by the board.', '2024-09-10T10:00:00+02:00', N'registrar'),
+ (2, 107, 3, N'Ain Shams University', N'CS 110 Programming 1', 88, N'BPlus', 0, N'Academic clearing approved by the board.', '2024-09-10T10:00:00+02:00', N'registrar');
 SET IDENTITY_INSERT dbo.TransferCredits OFF;
 
 /* ---------------------------------------------------------------- NonRegistrationWarnings */

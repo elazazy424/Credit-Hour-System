@@ -60,7 +60,7 @@ namespace CHS.Tests
             }
         }
 
-        private static string SamplePath(string name) => Path.Combine(Root, "samples", name);
+        internal static string SamplePath(string name) => Path.Combine(Root, "samples", name);
 
         [Fact]
         public async Task BylawScenarios_ScriptIsCurrent_And_EveryRuleHolds()
@@ -96,7 +96,7 @@ namespace CHS.Tests
             await CheckScenariosAsync(world, built);
         }
 
-        private static string Normalize(string s) => s.Replace("\r\n", "\n").TrimEnd();
+        internal static string Normalize(string s) => s.Replace("\r\n", "\n").TrimEnd();
 
         #region The scenarios
         private sealed record Built(IReadOnlyList<int> StudentIds, Dictionary<string, int> Students, Dictionary<string, int> Sections,
@@ -809,9 +809,9 @@ namespace CHS.Tests
             return sql.ToString();
         }
 
-        private const string UsersMarker = "/* ---------------------------------------------------------------- AspNetUsers and AspNetUserRoles";
+        internal const string UsersMarker = "/* ---------------------------------------------------------------- AspNetUsers and AspNetUserRoles";
 
-        private static void Insert<T>(StringBuilder sql, AppDbContext db, string title, IReadOnlyList<T> rows, Func<T, string?>? note = null) where T : class
+        internal static void Insert<T>(StringBuilder sql, AppDbContext db, string title, IReadOnlyList<T> rows, Func<T, string?>? note = null) where T : class
         {
             if (rows.Count == 0)
                 return;
@@ -841,7 +841,7 @@ namespace CHS.Tests
                 sql.Append($"SET IDENTITY_INSERT dbo.{table} OFF;\n");
         }
 
-        private static string Lit(object? value, IProperty? property = null) => value switch
+        internal static string Lit(object? value, IProperty? property = null) => value switch
         {
             null => "NULL",
             string s => "N'" + s.Replace("'", "''") + "'",
@@ -941,7 +941,7 @@ namespace CHS.Tests
 
         #region SQLite world
         /// <summary>The real model on in-memory SQLite (decimals as REAL so SQL can compare them), loading the T-SQL sample scripts.</summary>
-        private sealed class World : IDisposable
+        internal sealed class World : IDisposable
         {
             private readonly SqliteConnection connection;
             private readonly ServiceProvider provider;
@@ -1019,7 +1019,7 @@ namespace CHS.Tests
             }
         }
 
-        private sealed class ScriptDbContext : AppDbContext
+        internal sealed class ScriptDbContext : AppDbContext
         {
             public ScriptDbContext(DbContextOptions<AppDbContext> options) : base(options) { }
 
@@ -1039,6 +1039,10 @@ namespace CHS.Tests
                 // The SQL Server migrations give the columns added later a default; sample-data.sql leaves them out.
                 modelBuilder.Entity<Course>().Property(c => c.IsPassFail).HasDefaultValueSql("0");
                 modelBuilder.Entity<Course>().Property(c => c.HasPracticalExam).HasDefaultValueSql("0");
+                modelBuilder.Entity<Course>().Property(c => c.IsHumanities).HasDefaultValueSql("0");
+                modelBuilder.Entity<Student>().Property(s => s.FailedAtPreviousInstitution).HasDefaultValueSql("0");
+                modelBuilder.Entity<Student>().Property(s => s.Level).HasDefaultValueSql("1");
+                modelBuilder.Entity<TransferCredit>().Property(t => t.FromSemesterSystem).HasDefaultValueSql("0");
                 modelBuilder.Entity<Student>().Property(s => s.IsAuditor).HasDefaultValueSql("0");
                 modelBuilder.Entity<Student>().Property(s => s.ProgramChanges).HasDefaultValueSql("0");
                 modelBuilder.Entity<Student>().Property(s => s.WarningCount).HasDefaultValueSql("0");

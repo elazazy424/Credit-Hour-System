@@ -41,7 +41,8 @@ namespace CHS.BLL.Services
             bool IsPassFail);
 
         private sealed record Transfer(int Id, int CourseId, string CourseCode, string CourseTitle, int CreditHours, string Institution,
-            string OriginalCourse, decimal Mark, LetterGrade Letter, string Reason, DateTimeOffset ApprovedAt, string? ApprovedBy);
+            string OriginalCourse, decimal Mark, LetterGrade Letter, string Reason, DateTimeOffset ApprovedAt, string? ApprovedBy,
+            bool FromSemesterSystem);
 
         private async Task<List<Attempt>> LoadAttemptsAsync(int studentId, CancellationToken ct)
         {
@@ -74,15 +75,17 @@ namespace CHS.BLL.Services
         private async Task<List<Transfer>> LoadTransfersAsync(int studentId, CancellationToken ct) =>
             (await db.TransferCredits.AsNoTracking().Where(t => t.StudentId == studentId)
                 .Select(t => new { t.Id, t.CourseId, t.Course!.Code, t.Course.Title, t.Course.CreditHours, t.Institution, t.OriginalCourse,
-                    t.Mark, t.Letter, t.Reason, t.ApprovedAt, t.ApprovedBy })
+                    t.Mark, t.Letter, t.Reason, t.ApprovedAt, t.ApprovedBy, t.FromSemesterSystem })
                 .ToListAsync(ct))
             .Select(t => new Transfer(t.Id, t.CourseId, t.Code, t.Title, t.CreditHours, t.Institution, t.OriginalCourse, t.Mark, t.Letter,
-                t.Reason, t.ApprovedAt, t.ApprovedBy))
+                t.Reason, t.ApprovedAt, t.ApprovedBy, t.FromSemesterSystem))
             .OrderBy(t => t.CourseCode).ToList();
 
         internal static TransferCreditDto ToDto(int id, int courseId, string code, string title, int hours, string institution,
-            string originalCourse, decimal mark, LetterGrade letter, string reason, DateTimeOffset approvedAt, string? approvedBy) =>
-            new(id, courseId, code, title, hours, institution, originalCourse, mark, GradingPolicy.Display(letter), reason, approvedAt, approvedBy);
+            string originalCourse, decimal mark, LetterGrade letter, string reason, DateTimeOffset approvedAt, string? approvedBy,
+            bool fromSemesterSystem = false) =>
+            new(id, courseId, code, title, hours, institution, originalCourse, mark, GradingPolicy.Display(letter), reason, approvedAt, approvedBy,
+                fromSemesterSystem);
 
         /// <summary>
         /// Best attempt of each course among the given attempts (highest points, then a pass, then the latest).
@@ -168,11 +171,19 @@ namespace CHS.BLL.Services
                     .Select(n => (n.SemesterId, SemesterStart: n.StartDate, n.Term, Attempts: new List<Attempt>())))
                 .OrderBy(s => s.SemesterStart).ToList();
             var seen = new List<Attempt>();
+            int? academicYear = null;
+            var level = LevelPolicy.For(earned);
 
             foreach (var semester in timeline)
             {
                 var term = semester.Term;
-                var level = LevelPolicy.For(earned); // level at the start of the semester
+                // Art. 28: the level is set at the start of each academic year from the hours passed by then.
+                var year = LevelPolicy.AcademicYearOf(semester.SemesterStart);
+                if (year != academicYear)
+                {
+                    academicYear = year;
+                    level = LevelPolicy.For(earned);
+                }
                 var skipped = semester.Attempts.Count == 0;
                 var graded = semester.Attempts.Where(a => GradingPolicy.CountsInGpa(a.Letter)).ToList();
                 var semesterGpa = GpaCalculator.Weighted(graded.Select(a => (a.Points, a.CreditHours)));
@@ -252,6 +263,7 @@ namespace CHS.BLL.Services
             }
 
             var previousStanding = student.Standing;
+            student.Level = academicYear == LevelPolicy.AcademicYearOf(options.Today(clock)) ? level : LevelPolicy.For(earned);
             student.CumulativeGpa = cumulativeGpa;
             student.EarnedCreditHours = earned;
             student.Standing = standing;
@@ -310,7 +322,7 @@ namespace CHS.BLL.Services
 
             var transfers = (await LoadTransfersAsync(studentId, ct))
                 .Select(t => ToDto(t.Id, t.CourseId, t.CourseCode, t.CourseTitle, t.CreditHours, t.Institution, t.OriginalCourse, t.Mark,
-                    t.Letter, t.Reason, t.ApprovedAt, t.ApprovedBy)).ToList();
+                    t.Letter, t.Reason, t.ApprovedAt, t.ApprovedBy, t.FromSemesterSystem)).ToList();
 
             return Result<TranscriptDto>.Ok(new TranscriptDto(student.Id, student.StudentNumber, student.FullName, student.ProgramName,
                 semesters, student.CumulativeGpa, student.EarnedCreditHours, student.Standing, RatingPolicy.Of(student.CumulativeGpa), transfers));
@@ -325,8 +337,9 @@ namespace CHS.BLL.Services
             var program = student.Program!;
 
             var plan = await db.StudyPlanCourses.AsNoTracking().Where(p => p.ProgramId == program.Id)
-                .Select(p => new { p.CourseId, p.Course!.Code, p.Course.Title, p.Course.CreditHours, p.Course.IsPassFail, p.Category, p.RecommendedLevel })
-                .OrderBy(p => p.RecommendedLevel).ThenBy(p => p.Code)
+                .Select(p => new { p.CourseId, p.Course!.Code, p.Course.Title, p.Course.CreditHours, p.Course.IsPassFail, p.Category, p.RecommendedLevel,
+                    p.RecommendedSemester, p.RequirementGroupId, GroupName = p.RequirementGroup != null ? p.RequirementGroup.Name : null })
+                .OrderBy(p => p.RecommendedLevel).ThenBy(p => p.RecommendedSemester ?? 3).ThenBy(p => p.Code)
                 .ToListAsync(ct);
 
             var attempts = await LoadAttemptsAsync(studentId, ct);
@@ -338,7 +351,7 @@ namespace CHS.BLL.Services
                 .Where(e => e.StudentId == studentId && (e.Status == EnrollmentStatus.Registered || e.Status == EnrollmentStatus.PendingApproval))
                 .Select(e => e.Section!.CourseId).ToListAsync(ct);
 
-            AuditCourseDto Describe(int courseId, string code, string title, int hours, CourseCategory category, int level)
+            AuditCourseDto Describe(int courseId, string code, string title, int hours, CourseCategory category, int level, int? semester, string? group)
             {
                 best.TryGetValue(courseId, out var attempt);
                 var passedHere = attempt != null && GradingPolicy.IsPassing(attempt.Letter);
@@ -350,17 +363,27 @@ namespace CHS.BLL.Services
                     : "NotTaken";
                 var letter = status == "Transferred" ? GradingPolicy.Display(transferred[courseId].Letter)
                     : attempt == null ? null : GradingPolicy.Display(attempt.Letter);
-                return new AuditCourseDto(code, title, hours, category, level, status, letter);
+                return new AuditCourseDto(code, title, hours, category, level, status, letter, semester, group);
             }
 
             static bool Done(AuditCourseDto c) => c.Status is "Passed" or "Transferred";
 
             var mandatory = plan.Where(p => p.Category == CourseCategory.Mandatory)
-                .Select(p => Describe(p.CourseId, p.Code, p.Title, p.CreditHours, p.Category, p.RecommendedLevel)).ToList();
+                .Select(p => Describe(p.CourseId, p.Code, p.Title, p.CreditHours, p.Category, p.RecommendedLevel, p.RecommendedSemester, p.GroupName)).ToList();
             var electives = plan.Where(p => p.Category == CourseCategory.Elective)
-                .Select(p => Describe(p.CourseId, p.Code, p.Title, p.CreditHours, p.Category, p.RecommendedLevel)).ToList();
+                .Select(p => Describe(p.CourseId, p.Code, p.Title, p.CreditHours, p.Category, p.RecommendedLevel, p.RecommendedSemester, p.GroupName)).ToList();
             var passFailCodes = plan.Where(p => p.IsPassFail).Select(p => p.Code).ToHashSet();
             var electiveHours = electives.Where(c => Done(c) && !passFailCodes.Contains(c.CourseCode)).Sum(c => c.CreditHours);
+
+            // The parts of the program's hours (e.g. humanities 12, math and basic sciences 21): hours passed in each.
+            var doneCodes = mandatory.Concat(electives).Where(Done).Select(c => c.CourseCode).ToHashSet();
+            var groups = (await db.RequirementGroups.AsNoTracking().Where(g => g.ProgramId == program.Id)
+                    .OrderBy(g => g.SortOrder).ThenBy(g => g.Name).Select(g => new { g.Id, g.Name, g.RequiredHours }).ToListAsync(ct))
+                .Select(g =>
+                {
+                    var earnedInGroup = plan.Where(p => p.RequirementGroupId == g.Id && !p.IsPassFail && doneCodes.Contains(p.Code)).Sum(p => p.CreditHours);
+                    return new RequirementGroupAuditDto(g.Name, g.RequiredHours, earnedInGroup, earnedInGroup >= g.RequiredHours);
+                }).ToList();
 
             var today = options.Today(clock);
             var studied = attempts.Where(a => a.Term != Term.Summer && a.Letter is not (LetterGrade.W or LetterGrade.I))
@@ -375,6 +398,8 @@ namespace CHS.BLL.Services
                 outstanding.Add($"Mandatory courses not passed yet: {string.Join(", ", missing)}.");
             if (electiveHours < program.RequiredElectiveHours)
                 outstanding.Add($"Elective hours: {electiveHours} of {program.RequiredElectiveHours}.");
+            foreach (var group in groups.Where(g => !g.Completed))
+                outstanding.Add($"{group.Name}: {group.EarnedHours} of {group.RequiredHours} hours.");
             if (student.EarnedCreditHours < program.RequiredCreditHours)
                 outstanding.Add($"Credit hours: {student.EarnedCreditHours} of {program.RequiredCreditHours}.");
             if (student.CumulativeGpa < program.MinimumGraduationGpa)
@@ -384,12 +409,17 @@ namespace CHS.BLL.Services
 
             var eligible = outstanding.Count == 0;
             var (honours, notes) = await HonoursAsync(studentId, student.AdmissionYear, attempts, eligible, ct);
+            if (student.FailedAtPreviousInstitution)
+            {
+                notes.Add("Failed or was barred from a course at the college they transferred from.");
+                honours = false;
+            }
 
             return Result<DegreeAuditDto>.Ok(new DegreeAuditDto(student.Id, program.Name, program.RequiredCreditHours, student.EarnedCreditHours,
                 program.RequiredElectiveHours, electiveHours, student.CumulativeGpa, program.MinimumGraduationGpa,
                 mandatory, electives, eligible, outstanding,
                 studied, StudyPeriodPolicy.MinimumRegularSemesters, elapsed, StudyPeriodPolicy.MaximumRegularSemesters,
-                RatingPolicy.Of(student.CumulativeGpa), honours, notes));
+                RatingPolicy.Of(student.CumulativeGpa), honours, notes, groups));
         }
 
         /// <summary>

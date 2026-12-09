@@ -124,9 +124,15 @@ namespace CHS.DAL.Entities
         public string Institution { get; set; } = string.Empty;
         public string OriginalCourse { get; set; } = string.Empty;
 
-        /// <summary>Percentage earned there, converted with the bylaw scale (art. 12).</summary>
+        /// <summary>Percentage earned there, converted with the bylaw scale (art. 12, or table 2 for the semester system).</summary>
         public decimal Mark { get; set; }
         public LetterGrade Letter { get; set; }
+
+        /// <summary>
+        /// Passed under the semester (annual) system, so the mark converts with the equivalence table for transfers from that
+        /// system (bylaw art. 2, table 2: 50% is the lowest pass) instead of the credit-hours scale.
+        /// </summary>
+        public bool FromSemesterSystem { get; set; }
 
         public string Reason { get; set; } = string.Empty;
         public DateTimeOffset ApprovedAt { get; set; }

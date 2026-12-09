@@ -27,6 +27,16 @@ namespace CHS.DAL.Entities
         /// </summary>
         public int? MinimumEarnedHours { get; set; }
 
+        /// <summary>A humanities or social sciences course: 2 credit hours (bylaw art. 25); other courses have 3 (art. 24).</summary>
+        public bool IsHumanities { get; set; }
+
+        /// <summary>
+        /// The second part of a course taught over two consecutive regular semesters, e.g. Senior Project 2 after Senior
+        /// Project 1 (bylaw art. 22): the part this one continues. It is taken in the regular semester right after that part is passed.
+        /// </summary>
+        public int? ContinuesCourseId { get; set; }
+        public Course? ContinuesCourse { get; set; }
+
         public int DepartmentId { get; set; }
         public Department? Department { get; set; }
 

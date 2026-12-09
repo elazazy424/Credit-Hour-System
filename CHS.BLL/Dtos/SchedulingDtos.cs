@@ -30,6 +30,8 @@ namespace CHS.BLL.Dtos
                 yield return new ValidationResult("WithdrawDeadline must not be before AddDropDeadline.", new[] { nameof(WithdrawDeadline) });
             if (WithdrawDeadline > EndDate)
                 yield return new ValidationResult("WithdrawDeadline must not be after EndDate.", new[] { nameof(WithdrawDeadline) });
+            foreach (var problem in CHS.BLL.Policies.CalendarPolicy.Problems(Term, StartDate, EndDate, AddDropDeadline, WithdrawDeadline))
+                yield return new ValidationResult(problem, new[] { nameof(StartDate) });
         }
     }
 

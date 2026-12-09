@@ -148,6 +148,9 @@ namespace CHS.DAL.Migrations
                         .HasMaxLength(10)
                         .HasColumnType("nvarchar(10)");
 
+                    b.Property<int?>("ContinuesCourseId")
+                        .HasColumnType("int");
+
                     b.Property<int>("CreditHours")
                         .HasColumnType("int");
 
@@ -162,6 +165,9 @@ namespace CHS.DAL.Migrations
                         .HasColumnType("bit");
 
                     b.Property<bool>("IsActive")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("IsHumanities")
                         .HasColumnType("bit");
 
                     b.Property<bool>("IsPassFail")
@@ -179,6 +185,8 @@ namespace CHS.DAL.Migrations
 
                     b.HasIndex("Code")
                         .IsUnique();
+
+                    b.HasIndex("ContinuesCourseId");
 
                     b.HasIndex("DepartmentId");
 
@@ -620,6 +628,36 @@ namespace CHS.DAL.Migrations
                     b.ToTable("PrerequisiteWaivers");
                 });
 
+            modelBuilder.Entity("CHS.DAL.Entities.ProgramRequirementGroup", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<int>("ProgramId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("RequiredHours")
+                        .HasColumnType("int");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ProgramId", "Name")
+                        .IsUnique();
+
+                    b.ToTable("RequirementGroups");
+                });
+
             modelBuilder.Entity("CHS.DAL.Entities.RefreshToken", b =>
                 {
                     b.Property<long>("Id")
@@ -948,6 +986,9 @@ namespace CHS.DAL.Migrations
                         .HasMaxLength(256)
                         .HasColumnType("nvarchar(256)");
 
+                    b.Property<bool>("FailedAtPreviousInstitution")
+                        .HasColumnType("bit");
+
                     b.Property<int?>("FinalChanceFromSemesterId")
                         .HasColumnType("int");
 
@@ -958,6 +999,9 @@ namespace CHS.DAL.Migrations
 
                     b.Property<bool>("IsAuditor")
                         .HasColumnType("bit");
+
+                    b.Property<int>("Level")
+                        .HasColumnType("int");
 
                     b.Property<string>("NationalId")
                         .HasMaxLength(30)
@@ -1108,9 +1152,17 @@ namespace CHS.DAL.Migrations
                     b.Property<int>("RecommendedLevel")
                         .HasColumnType("int");
 
+                    b.Property<int?>("RecommendedSemester")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("RequirementGroupId")
+                        .HasColumnType("int");
+
                     b.HasKey("ProgramId", "CourseId");
 
                     b.HasIndex("CourseId");
+
+                    b.HasIndex("RequirementGroupId");
 
                     b.ToTable("StudyPlanCourses");
                 });
@@ -1132,6 +1184,9 @@ namespace CHS.DAL.Migrations
 
                     b.Property<int>("CourseId")
                         .HasColumnType("int");
+
+                    b.Property<bool>("FromSemesterSystem")
+                        .HasColumnType("bit");
 
                     b.Property<string>("Institution")
                         .IsRequired()
@@ -1460,11 +1515,18 @@ namespace CHS.DAL.Migrations
 
             modelBuilder.Entity("CHS.DAL.Entities.Course", b =>
                 {
+                    b.HasOne("CHS.DAL.Entities.Course", "ContinuesCourse")
+                        .WithMany()
+                        .HasForeignKey("ContinuesCourseId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("CHS.DAL.Entities.Department", "Department")
                         .WithMany("Courses")
                         .HasForeignKey("DepartmentId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+
+                    b.Navigation("ContinuesCourse");
 
                     b.Navigation("Department");
                 });
@@ -1612,6 +1674,17 @@ namespace CHS.DAL.Migrations
                     b.Navigation("Student");
                 });
 
+            modelBuilder.Entity("CHS.DAL.Entities.ProgramRequirementGroup", b =>
+                {
+                    b.HasOne("CHS.DAL.Entities.AcademicProgram", "Program")
+                        .WithMany("RequirementGroups")
+                        .HasForeignKey("ProgramId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Program");
+                });
+
             modelBuilder.Entity("CHS.DAL.Entities.Section", b =>
                 {
                     b.HasOne("CHS.DAL.Entities.Course", "Course")
@@ -1735,9 +1808,16 @@ namespace CHS.DAL.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
+                    b.HasOne("CHS.DAL.Entities.ProgramRequirementGroup", "RequirementGroup")
+                        .WithMany()
+                        .HasForeignKey("RequirementGroupId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.Navigation("Course");
 
                     b.Navigation("Program");
+
+                    b.Navigation("RequirementGroup");
                 });
 
             modelBuilder.Entity("CHS.DAL.Entities.TransferCredit", b =>
@@ -1848,6 +1928,8 @@ namespace CHS.DAL.Migrations
 
             modelBuilder.Entity("CHS.DAL.Entities.AcademicProgram", b =>
                 {
+                    b.Navigation("RequirementGroups");
+
                     b.Navigation("Students");
 
                     b.Navigation("StudyPlan");

@@ -20,6 +20,7 @@ namespace CHS.DAL
         public DbSet<Department> Departments => Set<Department>();
         public DbSet<AcademicProgram> Programs => Set<AcademicProgram>();
         public DbSet<StudyPlanCourse> StudyPlanCourses => Set<StudyPlanCourse>();
+        public DbSet<ProgramRequirementGroup> RequirementGroups => Set<ProgramRequirementGroup>();
         public DbSet<Course> Courses => Set<Course>();
         public DbSet<CourseRequisite> CourseRequisites => Set<CourseRequisite>();
         public DbSet<Semester> Semesters => Set<Semester>();
@@ -92,6 +93,15 @@ namespace CHS.DAL
                 e.Property(s => s.Category).HasConversion<string>().HasMaxLength(20);
                 e.HasOne(s => s.Program).WithMany(p => p.StudyPlan).HasForeignKey(s => s.ProgramId).OnDelete(DeleteBehavior.Cascade);
                 e.HasOne(s => s.Course).WithMany().HasForeignKey(s => s.CourseId);
+                // Restrict: a second cascade path from the program would be refused by SQL Server; the service clears it first.
+                e.HasOne(s => s.RequirementGroup).WithMany().HasForeignKey(s => s.RequirementGroupId).OnDelete(DeleteBehavior.Restrict);
+            });
+
+            builder.Entity<ProgramRequirementGroup>(e =>
+            {
+                e.Property(g => g.Name).HasMaxLength(100).IsRequired();
+                e.HasIndex(g => new { g.ProgramId, g.Name }).IsUnique();
+                e.HasOne(g => g.Program).WithMany(p => p.RequirementGroups).HasForeignKey(g => g.ProgramId).OnDelete(DeleteBehavior.Cascade);
             });
 
             builder.Entity<Course>(e =>
@@ -101,6 +111,7 @@ namespace CHS.DAL
                 e.Property(c => c.Description).HasMaxLength(2000);
                 e.HasIndex(c => c.Code).IsUnique();
                 e.HasOne(c => c.Department).WithMany(d => d.Courses).HasForeignKey(c => c.DepartmentId);
+                e.HasOne(c => c.ContinuesCourse).WithMany().HasForeignKey(c => c.ContinuesCourseId).OnDelete(DeleteBehavior.Restrict);
             });
 
             builder.Entity<CourseRequisite>(e =>

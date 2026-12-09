@@ -55,7 +55,8 @@ namespace CHS.BLL.Services
 
         private sealed record SectionInfo(int Id, int CourseId, string CourseCode, int CreditHours, bool CourseActive,
             int Capacity, int EnrolledCount, List<TimeBlock> Blocks, List<(int CourseId, string Code, RequisiteType Type)> Requisites,
-            bool IsCancelled = false, int? MinimumEarnedHours = null, DateTimeOffset? FinalExamAt = null);
+            bool IsCancelled = false, int? MinimumEarnedHours = null, DateTimeOffset? FinalExamAt = null,
+            int? ContinuesCourseId = null, string? ContinuesCode = null);
 
         private sealed class StudentContext
         {
@@ -97,6 +98,12 @@ namespace CHS.BLL.Services
             /// <summary>Hours of improvement retakes (courses already passed with 2 points or more), taken or in progress.</summary>
             public required int ImprovementHours { get; init; }
 
+            /// <summary>Semesters in which each course was passed (for courses that continue another, art. 22).</summary>
+            public required Dictionary<int, HashSet<int>> PassedIn { get; init; }
+
+            /// <summary>The regular semester just before this one, or null.</summary>
+            public required int? PreviousRegularSemesterId { get; init; }
+
             public int RegisteredHours => Active.Sum(a => a.Hours);
             public bool RegistrationOpen => Today >= Semester.RegistrationStart && Today <= Semester.RegistrationEnd;
         }
@@ -112,7 +119,7 @@ namespace CHS.BLL.Services
                 .Where(e => e.StudentId == studentId &&
                             (e.Status == EnrollmentStatus.Completed || (e.Status == EnrollmentStatus.Withdrawn && e.Letter == LetterGrade.F)))
                 .OrderBy(e => e.Section!.Semester!.StartDate)
-                .Select(e => new { e.Section!.CourseId, e.Section.Course!.CreditHours, e.Letter, e.GradePoints })
+                .Select(e => new { e.Section!.CourseId, e.Section.SemesterId, e.Section.Course!.CreditHours, e.Letter, e.GradePoints })
                 .ToListAsync(ct);
 
             var active = await db.Enrollments.AsNoTracking()
@@ -169,6 +176,9 @@ namespace CHS.BLL.Services
                 .Sum(a => a.CreditHours);
 
             decimal? gpa = hasGpa ? student.CumulativeGpa : null;
+            var previousRegular = await db.Semesters.AsNoTracking()
+                .Where(x => x.Term != Term.Summer && x.StartDate < semester.StartDate)
+                .OrderByDescending(x => x.StartDate).Select(x => (int?)x.Id).FirstOrDefaultAsync(ct);
 
             return new StudentContext
             {
@@ -178,13 +188,18 @@ namespace CHS.BLL.Services
                 PassedCourseIds = completed.Where(c => GradingPolicy.IsPassing(c.Letter)).Select(c => c.CourseId).Concat(transferred).ToHashSet(),
                 AttemptedCourseIds = completed.Select(c => c.CourseId).ToHashSet(),
                 CumulativeGpa = gpa,
-                Level = LevelPolicy.For(student.EarnedCreditHours),
+                // Art. 28: the level of the semester's academic year; a later year starts from the hours passed by then.
+                Level = LevelPolicy.AcademicYearOf(semester.StartDate) > LevelPolicy.AcademicYearOf(options.Today(clock))
+                    ? LevelPolicy.For(student.EarnedCreditHours) : student.Level,
                 RequiredHours = requiredHours,
                 History = history,
                 PlanLevels = planLevels,
                 Waivers = waivers,
                 Suspended = suspended,
                 ImprovementHours = improvementHours,
+                PassedIn = completed.Where(c => GradingPolicy.IsPassing(c.Letter)).GroupBy(c => c.CourseId)
+                    .ToDictionary(g => g.Key, g => g.Select(c => c.SemesterId).ToHashSet()),
+                PreviousRegularSemesterId = previousRegular,
                 NotRegisteredWarning = notRegistered,
                 ScienceTrackMathCourseId = math?.Id,
                 ScienceTrackMathCode = math?.Code,
@@ -212,6 +227,8 @@ namespace CHS.BLL.Services
                     s.IsCancelled,
                     s.Course.MinimumEarnedHours,
                     s.FinalExamAt,
+                    s.Course.ContinuesCourseId,
+                    ContinuesCode = s.Course.ContinuesCourse != null ? s.Course.ContinuesCourse.Code : null,
                     Meetings = s.Meetings.Select(m => new { m.Day, m.StartTime, m.EndTime }).ToList(),
                     Requisites = s.Course.Requisites.Select(r => new { r.RequiredCourseId, r.RequiredCourse!.Code, r.Type }).ToList()
                 })
@@ -219,7 +236,8 @@ namespace CHS.BLL.Services
 
             return rows.Select(r => new SectionInfo(r.Id, r.CourseId, r.Code, r.CreditHours, r.IsActive, r.Capacity, r.EnrolledCount,
                 r.Meetings.Select(m => new TimeBlock(m.Day, m.StartTime, m.EndTime)).ToList(),
-                r.Requisites.Select(q => (q.RequiredCourseId, q.Code, q.Type)).ToList(), r.IsCancelled, r.MinimumEarnedHours, r.FinalExamAt)).ToList();
+                r.Requisites.Select(q => (q.RequiredCourseId, q.Code, q.Type)).ToList(), r.IsCancelled, r.MinimumEarnedHours, r.FinalExamAt,
+                r.ContinuesCourseId, r.ContinuesCode)).ToList();
         }
 
         /// <summary>Every reason the student cannot take this section now. Empty means they can.</summary>
@@ -267,6 +285,17 @@ namespace CHS.BLL.Services
             if (s.MinimumEarnedHours is int needed && c.Student.EarnedCreditHours < needed)
                 problems.Add(new(ProblemKind.Requirement,
                     $"{s.CourseCode} needs {needed} credit hours passed; you have passed {c.Student.EarnedCreditHours}."));
+
+            // Art. 22: the second part of a two-semester course follows the first in the next regular semester.
+            if (s.ContinuesCourseId is int firstPart)
+            {
+                if (c.Semester.Term == Term.Summer)
+                    problems.Add(new(ProblemKind.Requirement,
+                        $"{s.CourseCode} continues {s.ContinuesCode} over two consecutive regular semesters, so it isn't taken in a summer semester."));
+                else if (!(c.PreviousRegularSemesterId is int previous && c.PassedIn.TryGetValue(firstPart, out var passedIn) && passedIn.Contains(previous)))
+                    problems.Add(new(ProblemKind.Requirement,
+                        $"{s.CourseCode} continues {s.ContinuesCode}: it is taken in the regular semester right after {s.ContinuesCode} is passed (bylaw art. 22)."));
+            }
 
             // Art. 2: science-track students pass "Math 2" before any level 2 (or higher) course.
             if (c.ScienceTrackMathCourseId is int mathId && s.CourseId != mathId && !c.PassedCourseIds.Contains(mathId))

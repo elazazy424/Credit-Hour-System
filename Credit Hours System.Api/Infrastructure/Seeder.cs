@@ -1,4 +1,7 @@
 using CHS.BLL.Common;
+using CHS.BLL.Policies;
+using CHS.BLL.Programs;
+using CHS.BLL.Services;
 using CHS.DAL;
 using CHS.DAL.Entities;
 using CHS.DAL.Identity;
@@ -41,7 +44,7 @@ namespace CHS.Api.Infrastructure
                 await EnsureUserAsync(users, admin["UserName"]!, admin["Email"] ?? $"{admin["UserName"]}@example.edu", admin["Password"]!, "Administrator", AppRoles.Admin, logger);
 
             if (configuration.GetValue<bool>("Seed:DemoData") && !await db.Faculties.AnyAsync())
-                await SeedDemoAsync(db, users, configuration["Seed:DemoPassword"], logger);
+                await SeedDemoAsync(db, provider.GetRequiredService<ICatalogService>(), users, configuration["Seed:DemoPassword"], logger);
         }
 
         private static async Task<AppUser?> EnsureUserAsync(UserManager<AppUser> users, string userName, string email, string password,
@@ -64,7 +67,7 @@ namespace CHS.Api.Infrastructure
             return user;
         }
 
-        private static async Task SeedDemoAsync(AppDbContext db, UserManager<AppUser> users, string? demoPassword, ILogger logger)
+        private static async Task SeedDemoAsync(AppDbContext db, ICatalogService catalog, UserManager<AppUser> users, string? demoPassword, ILogger logger)
         {
             logger.LogInformation("Seeding demo data.");
             var faculty = new Faculty { Code = "ENG", Name = "Faculty of Engineering" };
@@ -108,12 +111,15 @@ namespace CHS.Api.Infrastructure
             db.Instructors.AddRange(head, lecturer);
 
             var today = DateOnly.FromDateTime(DateTime.UtcNow);
+            // Bylaw arts. 8, 9 and 14: 15 weeks of study, add/drop in the first 2 weeks, withdrawal until the end of week 7.
+            var start = today.AddDays(-7);
             var semester = new Semester
             {
                 Name = $"Demo {today.Year}", Term = Term.Fall, Year = today.Year,
-                StartDate = today.AddDays(-7), EndDate = today.AddDays(110),
-                RegistrationStart = today.AddDays(-14), RegistrationEnd = today.AddDays(21),
-                AddDropDeadline = today.AddDays(14), WithdrawDeadline = today.AddDays(70)
+                StartDate = start, EndDate = start.AddDays(17 * 7),
+                RegistrationStart = today.AddDays(-14), RegistrationEnd = CalendarPolicy.EndOfWeek(start, CalendarPolicy.AddDropWeeks),
+                AddDropDeadline = CalendarPolicy.EndOfWeek(start, CalendarPolicy.AddDropWeeks),
+                WithdrawDeadline = CalendarPolicy.EndOfWeek(start, CalendarPolicy.WithdrawLastWeek)
             };
             var hall = new Room { Name = "A101", Building = "A", Capacity = 120 };
             var lab = new Room { Name = "LAB1", Building = "B", Capacity = 30, Type = MeetingType.Lab };
@@ -146,6 +152,14 @@ namespace CHS.Api.Infrastructure
             await db.SaveChangesAsync();
             department.HeadInstructorId = head.Id; // separate save: department and head point at each other
             await db.SaveChangesAsync();
+
+            // The CYS bylaw's program: 135 hours in six requirement groups, its courses, prerequisites and suggested plan.
+            var cys = new Department { Code = "CYS", Name = "Cyber Security", FacultyId = faculty.Id };
+            db.Departments.Add(cys);
+            await db.SaveChangesAsync();
+            var created = await CysProgram.CreateAsync(catalog, cys.Id);
+            if (!created.Succeeded)
+                logger.LogWarning("Could not create the CYS program: {Message}", created.Message);
 
             if (string.IsNullOrWhiteSpace(demoPassword))
             {

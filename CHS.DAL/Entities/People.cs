@@ -32,6 +32,17 @@ namespace CHS.DAL.Entities
         /// <summary>Times the student moved to another program; at most 2 (bylaw art. 3).</summary>
         public int ProgramChanges { get; set; }
 
+        /// <summary>
+        /// The student failed or was barred from a course at the college they transferred from, so no honours (bylaw art. 12).
+        /// </summary>
+        public bool FailedAtPreviousInstitution { get; set; }
+
+        /// <summary>
+        /// Study level (bylaw art. 28), set at the start of each academic year from the hours passed by then, so it doesn't
+        /// change between the Fall and Spring semesters of a year.
+        /// </summary>
+        public int Level { get; set; } = 1;
+
         /// <summary>Cached values, recalculated when grades are published.</summary>
         public decimal CumulativeGpa { get; set; }
         public int EarnedCreditHours { get; set; }
