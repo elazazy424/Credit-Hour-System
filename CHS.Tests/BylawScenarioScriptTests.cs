@@ -31,8 +31,11 @@ namespace CHS.Tests
         private static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
         private static readonly TimeSpan Cairo = TimeSpan.FromHours(2);
 
-        /// <summary>The day the scenarios are written for (registration for Spring 2027 is open, Fall 2026 withdrawals until 10 Dec).</summary>
+        /// <summary>The day the scenarios are written for: registration for Spring 2027 is open, Fall 2026 withdrawals closed on 6 Nov.</summary>
         private static readonly DateTimeOffset Now = new(2026, 12, 6, 10, 0, 0, TimeSpan.Zero);
+
+        /// <summary>A day in week 7 of Fall 2026 (study started 19 Sep), when withdrawals are still open.</summary>
+        private static readonly DateTimeOffset WeekSeven = new(2026, 11, 5, 10, 0, 0, TimeSpan.Zero);
 
         // Courses of sample-data.sql.
         private const int MTH101 = 1, MTH102 = 2, CSE101 = 3, CSE102 = 4, CSE102L = 5, CSE201 = 6, CSE221 = 7, CSE351 = 8,
@@ -93,6 +96,7 @@ namespace CHS.Tests
             Assert.True(Normalize(File.ReadAllText(path)) == Normalize(script),
                 "samples/bylaw-scenarios.sql is out of date: run this test with CHS_UPDATE_SAMPLES=1.");
 
+            Assert.Empty(world.CalendarProblems());
             await CheckScenariosAsync(world, built);
         }
 
@@ -461,7 +465,7 @@ namespace CHS.Tests
                     RegistrationStart = term == Term.Fall ? new DateOnly(year, 9, 1) : new DateOnly(year, 1, 25),
                     RegistrationEnd = term == Term.Fall ? new DateOnly(year, 9, 25) : new DateOnly(year, 2, 12),
                     AddDropDeadline = term == Term.Fall ? new DateOnly(year, 10, 2) : new DateOnly(year, 2, 19),
-                    WithdrawDeadline = term == Term.Fall ? new DateOnly(year, 12, 1) : new DateOnly(year, 4, 30)
+                    WithdrawDeadline = CalendarPolicy.EndOfWeek(start, CalendarPolicy.WithdrawLastWeek)
                 });
             }
 
@@ -616,9 +620,15 @@ namespace CHS.Tests
             var under = (await registrar.GetUnderMinimumLoadAsync(Spring2027)).Value!;
             Assert.Contains(under, u => u.StudentId == Id("Omar") && u.RegisteredHours == 3 && u.MinimumHours == 9);
             Assert.DoesNotContain(under, u => u.StudentId == Id("Laila"));
+            // Art. 14: on 6 Dec Fall 2026 withdrawals are closed (end of week 7 was 6 Nov); in week 7 the minimum load decides.
+            var late = await world.Service<IRegistrationService>().DropAsync(Id("Omar"), built.Enrollments["OmarWithdraw"]);
+            Assert.Contains("deadline", late.Message);
+            world.Clock.Now = WeekSeven;
             var withdraw = await world.Service<IRegistrationService>().DropAsync(Id("Omar"), built.Enrollments["OmarWithdraw"]);
             Assert.Equal(ResultStatus.Invalid, withdraw.Status);
+            Assert.Contains("minimum is 9", withdraw.Message);
             Assert.True((await world.Service<IRegistrationService>().DropAsync(Id("Laila"), built.Enrollments["LailaWithdraw"])).Succeeded);
+            world.Clock.Now = Now;
             Assert.Equal(9, (await Summary("Omar", Summer2026)).MaximumHours);   // GPA 3 or more: 9 in summer
 
             // Art. 17: incompletes.
@@ -875,8 +885,9 @@ namespace CHS.Tests
                  student numbers 20250101 ... 20220119 below (user name = student number), and ta.sara (teaching assistant).
                  Use admin or registrar from sample-data.sql for the registrar's steps.
 
-               Written for 6 December 2026: Spring 2027 registration is open (until 10 Feb 2027) and Fall 2026
-               withdrawals are open until 10 Dec 2026. After that date the withdrawal checks answer "deadline passed".
+               Written for 6 December 2026: Spring 2027 registration is open (until 10 Feb 2027). Fall 2026
+               withdrawals closed on 6 Nov 2026, the end of week 7 (art. 14), so on a later date the two withdrawal
+               checks below answer "deadline passed"; until then the minimum load decides.
 
                WHAT TO TRY (paths are under /api/v1; the admin dashboard and the portals show the same things)
                Student ids: Omar 101, Laila 102, Rana 103, Tamer 104, Mostafa 105, Yara 106, Hossam 107, Dina 108, Ali 109,
@@ -884,8 +895,8 @@ namespace CHS.Tests
                -------------------------------------------------------------------------------------
                Art. 13/14  Minimum load
                  GET    semesters/4/under-minimum-load             -> Omar (3 of 9 hours) is listed; Laila is not (board exception)
-                 DELETE students/101/enrollments/{OmarWithdraw}         -> Omar: refused, would leave 6 hours (minimum 9)
-                 DELETE students/102/enrollments/{LailaWithdraw}         -> Laila: allowed (exception for Fall 2026)
+                 DELETE students/101/enrollments/{OmarWithdraw}         -> by 6 Nov: Omar refused, would leave 6 hours (minimum 9)
+                 DELETE students/102/enrollments/{LailaWithdraw}         -> by 6 Nov: Laila allowed (exception for Fall 2026)
                  GET    students/101/registration/119              -> Summer 2026: 9 hours at most (GPA 3 or more); Yara (106): 6
                Art. 17     Incompletes
                  POST   enrollments/{RanaMakeup}/makeup-final {"final": 50, "reason": "..."}  -> Rana's CSE102: 16 + 15 + 50 = 81, B
@@ -954,7 +965,7 @@ namespace CHS.Tests
                 var services = new ServiceCollection();
                 services.AddLogging(l => l.SetMinimumLevel(LogLevel.Warning));
                 services.AddBusinessServices(new ConfigurationBuilder().Build());
-                services.AddSingleton<TimeProvider>(new TestClock { Now = Now });
+                services.AddSingleton<TimeProvider>(Clock);
                 services.AddSingleton<IOptions<AcademicOptions>>(Options.Create(new AcademicOptions()));
                 services.AddSingleton<ICurrentUserAccessor, TestUser>();
                 services.AddScoped<AuditSaveChangesInterceptor>();
@@ -964,6 +975,18 @@ namespace CHS.Tests
 
                 using var db = NewContext();
                 db.Database.EnsureCreated();
+            }
+
+            public TestClock Clock { get; } = new() { Now = Now };
+
+            /// <summary>Every rule of the bylaw calendar the semesters break (arts. 8, 9 and 14).</summary>
+            public List<string> CalendarProblems()
+            {
+                using var db = NewContext();
+                return db.Semesters.AsNoTracking().AsEnumerable()
+                    .SelectMany(s => CalendarPolicy.Problems(s.Term, s.StartDate, s.EndDate, s.RegistrationStart, s.AddDropDeadline, s.WithdrawDeadline)
+                        .Select(p => $"{s.Name}: {p}"))
+                    .ToList();
             }
 
             public AppDbContext NewContext() => new ScriptDbContext(new DbContextOptionsBuilder<AppDbContext>().UseSqlite(connection).Options);

@@ -170,6 +170,13 @@ namespace CHS.Tests
             Assert.Contains(Check(Fall(13, 49, 17)), r => r.ErrorMessage!.Contains("art. 14"));
             Assert.Contains(Check(Fall(13, 48, 14)), r => r.ErrorMessage!.Contains("art. 8"));
 
+            // Art. 8: registration opens at least a week before study starts.
+            var late = Fall(13, 48, 17);
+            late.RegistrationStart = start.AddDays(-6);
+            Assert.Contains(Check(late), r => r.ErrorMessage!.Contains("at least a week before"));
+            late.RegistrationStart = start.AddDays(-7);
+            Assert.Empty(Check(late));
+
             var summer = new SemesterRequest
             {
                 Name = "Summer 2027", Term = Term.Summer, Year = 2027, StartDate = new(2027, 7, 1), EndDate = new(2027, 8, 15),

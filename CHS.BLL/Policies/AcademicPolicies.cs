@@ -358,12 +358,19 @@ namespace CHS.BLL.Policies
         /// <summary>Withdrawal (W) is allowed from the end of week 2 until the end of week 7 (art. 14).</summary>
         public const int WithdrawLastWeek = 7;
 
+        /// <summary>The course list is announced and registration opens at least a week before study starts (art. 8).</summary>
+        public const int RegistrationOpensDaysBefore = 7;
+
         /// <summary>The last day of a week of study, counted from the semester's first day (week 1 ends on day 7).</summary>
         public static DateOnly EndOfWeek(DateOnly start, int week) => start.AddDays(week * 7 - 1);
 
         /// <summary>Every rule of the calendar a semester's dates break.</summary>
-        public static IEnumerable<string> Problems(Term term, DateOnly start, DateOnly end, DateOnly addDropDeadline, DateOnly withdrawDeadline)
+        public static IEnumerable<string> Problems(Term term, DateOnly start, DateOnly end, DateOnly registrationStart,
+            DateOnly addDropDeadline, DateOnly withdrawDeadline)
         {
+            var latestOpening = start.AddDays(-RegistrationOpensDaysBefore);
+            if (registrationStart > latestOpening)
+                yield return $"Registration opens at least a week before study starts, so it can't open after {latestOpening:yyyy-MM-dd} (bylaw art. 8).";
             var weeks = term == Term.Summer ? SummerWeeks : RegularWeeks;
             if (end < EndOfWeek(start, weeks))
                 yield return $"A {(term == Term.Summer ? "summer" : "regular")} semester has {weeks} weeks of study, so it can't end before {EndOfWeek(start, weeks):yyyy-MM-dd} (bylaw art. 8).";
