@@ -58,6 +58,8 @@ body {
 
 // Side panel used for create/edit forms
 .edit-drawer { width: min(440px, 100%); padding: 20px 24px; box-sizing: border-box; }
+/* Icon buttons' touch areas reach a few pixels past the edge; don't let that add a horizontal scrollbar. */
+.edit-drawer .mat-drawer-inner-container { overflow-x: hidden; }
 .edit-drawer h2 { font: var(--mat-sys-title-large); margin: 0 0 16px; }
 .edit-drawer form { display: flex; flex-direction: column; gap: 12px; }
 .edit-drawer .row { display: flex; gap: 12px; }

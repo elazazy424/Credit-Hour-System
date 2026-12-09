@@ -61,7 +61,7 @@
     </div>
   </mat-drawer-content>
 
-  <mat-drawer class="edit-drawer" position="end" mode="over" [opened]="panelOpen()" (closedStart)="close()">
+  <mat-drawer class="edit-drawer wide" position="end" mode="over" [opened]="panelOpen()" (closedStart)="close()">
     @if (panelOpen()) {
       <h2>{{ editing() ? editing()!.name : ('programs.new' | t) }}</h2>
       <form [formGroup]="form" (ngSubmit)="save()">
@@ -183,7 +183,7 @@
                   {{ 'category.' + c.category | t }}
                 </button>
                 <span class="ltr">{{ c.courseCode }}</span>
-                <span class="name">{{ c.courseTitle }} @if (c.requirementGroupName) { <span class="group">· {{ c.requirementGroupName }}</span> }</span>
+                <span class="name">{{ c.courseTitle }} @if (c.requirementGroupName) { <span class="group">{{ c.requirementGroupName }}</span> }</span>
                 <button mat-icon-button (click)="editPlanCourse(c)" [disabled]="saving()" [attr.aria-label]="'common.edit' | t">
                   <mat-icon>edit</mat-icon>
                 </button>

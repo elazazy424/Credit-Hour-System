@@ -57,8 +57,12 @@ interface PlanLevel {
     .semester { font: var(--mat-sys-label-medium); color: var(--mat-sys-on-surface-variant); margin: 6px 0 2px; }
     .group-row { display: flex; align-items: center; gap: 8px; padding: 4px 0; border-bottom: 1px solid var(--mat-sys-outline-variant); }
     .group-row .name { flex: 1; min-width: 0; }
-    .group-row .hours { font-variant-numeric: tabular-nums; }
-    .requisite .group { color: var(--mat-sys-on-surface-variant); font: var(--mat-sys-label-small); }
+    .group-row .hours { font-variant-numeric: tabular-nums; white-space: nowrap; }
+    /* The study plan and its groups need more room than the other edit panels. */
+    .edit-drawer.wide { width: min(600px, 100%); }
+    .requisite .ltr { white-space: nowrap; min-width: 56px; }
+    .requisite .name { min-width: 0; }
+    .requisite .group { display: block; color: var(--mat-sys-on-surface-variant); font: var(--mat-sys-label-small); }
   `,
 })
 export class ProgramsPage implements OnInit {
